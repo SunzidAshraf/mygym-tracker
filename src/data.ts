@@ -2,6 +2,7 @@ import Dexie, { type Table } from "dexie";
 import { z } from "zod";
 import { session, type Session } from "./session";
 import { calendar } from "./calendar";
+import { seedDemo } from "./dashboard";
 
 export type Mode = "personal" | "demo";
 export const kinds = ["Weighted", "Bodyweight", "Cardio", "Assisted"] as const;
@@ -20,7 +21,8 @@ export type Routine = z.infer<typeof routine>;
 const schema = z
   .strictObject({
     app: z.literal("MyGym Tracker"),
-    version: z.literal(3),
+    version: z.literal(4),
+    weights: z.record(z.iso.date(), z.number().positive().finite()),
     calendar,
     active: session.nullable(),
     history: z.array(session),
@@ -110,9 +112,10 @@ export function starter(mode: Mode): Journal {
   plan("Legs", [11, 12, 13, 14, 15]);
   plan("Shoulders", [16, 17, 18]);
   if (mode === "demo") plan("Demo · Full Body", [11, 6, 1, 16, 23]);
-  return {
+  const journal: Journal = {
     app: "MyGym Tracker",
-    version: 3,
+    version: 4,
+    weights: {},
     calendar: { rules: [], overrides: {} },
     active: null,
     history: [],
@@ -122,6 +125,8 @@ export function starter(mode: Mode): Journal {
     exercises,
     routines,
   };
+  if (mode === "demo") seedDemo(journal);
+  return journal;
 }
 
 export function validate(input: unknown, mode: Mode) {
@@ -142,6 +147,14 @@ export function validate(input: unknown, mode: Mode) {
     !("calendar" in input)
   )
     input = { ...input, version: 3, calendar: { rules: [], overrides: {} } };
+  if (
+    input &&
+    typeof input === "object" &&
+    "version" in input &&
+    input.version === 3 &&
+    !("weights" in input)
+  )
+    input = { ...input, version: 4, weights: {} };
   const result = schema.safeParse(input);
   if (!result.success) throw Error("Invalid or unsupported MyGym backup.");
   if (result.data.mode !== mode)
@@ -170,12 +183,18 @@ export class Store {
       .version(3)
       .stores({ library: "" })
       .upgrade(async (tx) => {
+        await tx.table("library").update("journal", {
+          version: 3,
+          calendar: { rules: [], overrides: {} },
+        });
+      });
+    this.db
+      .version(4)
+      .stores({ library: "" })
+      .upgrade(async (tx) => {
         await tx
           .table("library")
-          .update("journal", {
-            version: 3,
-            calendar: { rules: [], overrides: {} },
-          });
+          .update("journal", { version: 4, weights: {} });
       });
     this.drafts = this.db.table("drafts");
     this.library = this.db.table("library");

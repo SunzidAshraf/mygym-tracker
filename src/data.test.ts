@@ -5,13 +5,19 @@ import { Store, validate, starter } from "./data";
 import { start, csv, newBlock, validEntry } from "./session";
 
 test("upgrade a phase one database and a phase one export", async () => {
-  const { active, history, calendar, ...base } = starter("personal");
+  const { active, history, calendar, weights, ...base } = starter("personal");
   const original = { ...base, version: 1 };
   const old = new Dexie("mygym-personal");
   old.version(1).stores({ library: "" });
   await old.table("library").add(original, "journal");
   old.close();
-  expect(await personal.read()).toEqual({ ...base, active, history, calendar });
+  expect(await personal.read()).toEqual({
+    ...base,
+    active,
+    history,
+    calendar,
+    weights,
+  });
   expect(validate(original, "personal")).toEqual(await personal.read());
 });
 test("workout backup preserves active and finished sessions after wipe", async () => {
@@ -53,6 +59,22 @@ test("bodyweight, assisted and cardio fields are distinct", () => {
 });
 let personal = new Store("personal");
 let demo = new Store("demo");
+test("v3 schedule and journal survive adding the optional weight log", async () => {
+  const j = starter("personal");
+  const r = j.routines[0];
+  j.calendar.overrides["2026-11-11"] = { id: r.id, name: r.name };
+  const { active, weights, ...oldData } = j;
+  const db = new Dexie("mygym-personal");
+  db.version(3).stores({ library: "", drafts: "" });
+  await db.table("library").put({ ...oldData, version: 3 }, "journal");
+  db.close();
+  expect(await personal.read()).toEqual(j);
+  j.weights["2026-11-11"] = 65.5;
+  await personal.save(await personal.read(), j);
+  personal.close();
+  personal = new Store("personal");
+  expect(await personal.read()).toEqual(j);
+});
 test("phase two draft and finished history survive upgrade into the calendar", async () => {
   const j = starter("personal");
   const active = start(j, j.routines[0]);
@@ -116,7 +138,7 @@ test("reject broken references, unknown fields, wrong versions and stale writes"
   for (const changes of [
     { exercises: [] },
     { future: true },
-    { version: 4 },
+    { version: 5 },
     { routines: [...j.routines, j.routines[0]] },
   ]) {
     await expect(personal.save(j, { ...j, ...changes })).rejects.toThrow();

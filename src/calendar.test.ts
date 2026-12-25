@@ -60,8 +60,8 @@ test("a completed work set changes day status, warm-ups and incomplete sets do n
   expect(dayState(j, key, key)).toBe("Today");
 });
 test("phase two export retains active session when upgrading", () => {
-  const { calendar, ...j } = starter("personal");
-  const active = start({ ...j, calendar }, j.routines[0]);
+  const { calendar, weights, ...j } = starter("personal");
+  const active = start({ ...j, calendar, weights }, j.routines[0]);
   const upgraded = validate({ ...j, version: 2, active }, "personal");
   expect(upgraded.active).toEqual(active);
   expect(upgraded.calendar).toEqual(calendar);
