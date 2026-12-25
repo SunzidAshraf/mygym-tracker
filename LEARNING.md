@@ -19,9 +19,18 @@ Open src/data.test.ts to see the backup round trip. Tests wipe a simulated datab
 
 A pure function takes inputs and returns a result without changing the database, reading a clock or modifying the original sets. That makes errors easy to reproduce.
 
+## Phase 2 · Workout logging
+
+Follow a keystroke from SetRows.tsx to edit in Workout.tsx. React immediately displays the new value. A short-lived recovery copy covers the time until the database write completes. Writes run in order. Each expects the revision it started from, so an older tab cannot quietly replace a newer workout. The recovery copy costs one synchronous write per edit. This is manageable for one active session. Use one tab at a time.
+
+The timer stores a deadline while running and the time left while paused. The interval just refreshes the screen. Try pausing it and reloading. Then start it again and leave the tab for a minute.
+
+Finishing stores exercise names, types and sets together. This duplication keeps old entries readable if you rename an exercise later. A single transaction moves the draft into the finished list. A future improvement is to split very long histories into indexed records.
+
+Practice question — why is a prefilled set still unchecked? Look for the difference between lastSets and newSet in src/session.ts.
+
 ## Later phases
 
-- **Phase 2** will save session changes immediately. The manual 90-second timer needs timestamps to survive screen lock. Supersets need grouping, drop sets need individual loads and assisted exercises need a separate assistance value.
 - **Phase 3** will preserve old schedule versions and derive records from history. Recomputing costs more work but avoids keeping invalid records after a deletion. Write record and streak tests before implementing those calculations.
 - **Phase 4** will combine the same tested functions into the dashboard, progress charts and clearly labelled demo history.
 

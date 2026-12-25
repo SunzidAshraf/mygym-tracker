@@ -1,14 +1,18 @@
 # MyGym Tracker
 
-A personal Android-friendly gym journal for training with one hand and unreliable reception. The first milestone lets you plan sessions and protect your library offline. Workout logging is still in development.
+A personal Android-friendly gym journal for training with one hand and unreliable reception. Plan sessions and log workouts offline. Phase 2 includes a manual rest timer and session recovery.
 
 ## Live demo
 
 [Open MyGym Tracker on GitHub Pages](https://sunzidashraf.github.io/mygym-tracker/). Run the local production preview below and choose **Explore demo** to try an isolated sample library. Switch modes in Settings. Both modes persist on this device.
 
-<img src="docs/welcome.png" width="260" alt="Welcome and mode choice"> <img src="docs/library.png" width="260" alt="Four starter routines">
+<img src="docs/welcome.png" width="240" alt="Welcome and mode choice"> <img src="docs/library.png" width="240" alt="Four starter routines"> <img src="docs/workout.png" width="240" alt="Offline set logging using test data">
 
 ## Working features
+
+- Start an empty workout or choose a routine. Tap a check to repeat a previous set. Tap the set number for warm-ups, drops, removal or 2.5 kg adjustments. The exercise menu supports reordering and superset links.
+- Weighted, assisted, bodyweight and cardio entries. The 90-second timer starts manually. Paused and running states survive a reload.
+- Active session recovery, a finish receipt with duration and individual sets, full JSON backups and a CSV of finished sessions with completion flags.
 
 - Four editable starter routines and 27 exercises. Search, create, edit, reorder routine entries, archive and restore.
 - Independent demo and personal databases. No account, server, analytics or cloud copy.
@@ -36,7 +40,7 @@ Open the printed localhost address. In another terminal run `npm run e2e` with C
 
 ## Architecture and decisions
 
-React renders the selected mode and library. Editor.tsx keeps a draft until Save. The Store in src/data.ts is the only IndexedDB interface. Dexie creates schema v1 and initializes its data once. A transaction checks that the previously loaded snapshot is still current before writing. Zod validates both imported and locally saved records. The small library fits one record. Frequently updated workout sets will need separate storage to avoid rewriting the library.
+React renders the selected mode and library. Editor.tsx keeps a library draft until Save. The Store in src/data.ts is the only IndexedDB interface. Dexie schema v2 keeps the active workout separate from the library and finished sessions. A transaction checks the revision before writing. Zod validates imports and saved data, including older v1 backups. A temporary localStorage copy covers the interval before IndexedDB confirms a workout edit.
 
 Vite builds relative asset URLs for a repository subpath. Workbox caches the app files. The browser stores journal data separately in IndexedDB. Future database changes need additive, tested migrations and backward-compatible backup readers.
 
@@ -48,7 +52,7 @@ Keep exports outside the repository. JSON backups are readable plaintext. Git ig
 
 ## Known limits
 
-The browser can deny persistent storage. Clearing site data removes local copies. Export before switching devices, browsers or hosts. Only saved library edits survive a reload. No real-device testing yet. Backup reminders await the author's calculation. Workout CSV, logging, timer, schedule, history, records, charts and demo sessions are pending. Screenshots show clean starter data only.
+The browser can deny persistent storage. Clearing site data removes local copies. Export before switching devices, browsers or hosts. Use one workout tab at a time. The timer follows the device clock and has no background alarm. Physical Android testing is pending. Summary totals and reminders await the author's calculations. Choose routines manually until scheduling is available. Finished workouts are stored and exported, but history browsing, PRs, charts and sample history are pending. The screenshots use isolated test data.
 
 ## How I used AI
 

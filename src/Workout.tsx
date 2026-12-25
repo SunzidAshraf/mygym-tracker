@@ -1,0 +1,396 @@
+import { useState, useRef, useEffect } from "react";
+import {
+  ArrowLeft,
+  ArrowUp,
+  ArrowDown,
+  Plus,
+  Trash2,
+  Timer,
+  RotateCcw,
+  Link2,
+} from "lucide-react";
+import type { Journal, Store, Routine } from "./data";
+import {
+  type Session,
+  start,
+  newBlock,
+  lastSets,
+  describe,
+  resetTimer,
+} from "./session";
+import { SetRows } from "./SetRows";
+import "./workout.css";
+
+type Props = { store: Store; data: Journal; back: () => void };
+export function Workout({ store, data, back }: Props) {
+  const [summary, show] = useState<Session>();
+  const [busy, setBusy] = useState(false);
+  const [error, report] = useState("");
+  async function begin(r?: Routine) {
+    setBusy(true);
+    try {
+      await store.save(data, { ...data, active: start(data, r) });
+    } catch (e) {
+      report(String(e));
+      setBusy(false);
+    }
+  }
+  if (summary)
+    return (
+      <>
+        <small>SESSION SAVED</small>
+        <h2>{summary.name}</h2>
+        <p>
+          {duration(summary.started, summary.ended!)} · {summary.blocks.length}{" "}
+          exercises
+        </p>
+        {summary.blocks.map((b) => (
+          <section className="block" key={b.id}>
+            <h3>{b.name}</h3>
+            {b.sets
+              .filter((x) => x.completed)
+              .map((x) => (
+                <p key={x.id}>
+                  {x.type} · {describe(b, x)}
+                </p>
+              ))}
+            {b.notes && <p>{b.notes}</p>}
+          </section>
+        ))}
+        <p>Set details saved. Rep totals, volume and records are pending.</p>
+        <button className="primary" onClick={back}>
+          Done
+        </button>
+      </>
+    );
+  if (data.active)
+    return (
+      <Logger
+        key={data.active.id}
+        store={store}
+        data={data}
+        back={back}
+        initial={data.active}
+        finish={show}
+      />
+    );
+  return (
+    <>
+      <header>
+        <button aria-label="Library" onClick={back}>
+          <ArrowLeft />
+        </button>
+        <h2>Workout</h2>
+      </header>
+      <button disabled={busy} className="primary" onClick={() => begin()}>
+        <Plus />
+        Start empty workout
+      </button>
+      <h3>Choose a routine</h3>
+      {data.routines
+        .filter((r) => !r.archived)
+        .map((r) => (
+          <button disabled={busy} key={r.id} onClick={() => begin(r)}>
+            {r.name}
+          </button>
+        ))}
+      {error && <p role="alert">{error}</p>}
+    </>
+  );
+}
+
+function duration(started: number, end: number) {
+  const seconds = Math.max(0, Math.floor((end - started) / 1000));
+  return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+}
+function Clock({ s, set }: { s: Session; set: (t: Session["timer"]) => void }) {
+  const [now, tick] = useState(Date.now);
+  useEffect(() => {
+    const refresh = () => tick(Date.now());
+    const handle = setInterval(refresh, 250);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(handle);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
+  const { deadline, left } = s.timer;
+  const remaining = (time: number) =>
+    deadline === null ? left : Math.max(0, Math.min(90000, deadline - time));
+  const ms = remaining(now);
+  const running = deadline !== null && ms > 0;
+  return (
+    <div className="clock">
+      <Timer />
+      <span>
+        {ms ? duration(0, ms + 999) : "Rest over"}
+        <em>Rest timer</em>
+      </span>
+      <button
+        onClick={() => {
+          const time = Date.now();
+          tick(time);
+          set(
+            running
+              ? { deadline: null, left: remaining(time) }
+              : { deadline: time + (ms || 90000), left: ms || 90000 },
+          );
+        }}
+      >
+        {running ? "Pause" : ms && ms < 90000 ? "Resume" : "Start"}
+      </button>
+      <button aria-label="Reset timer" onClick={() => set(resetTimer)}>
+        <RotateCcw />
+      </button>
+      <span>
+        {duration(s.started, now)}
+        <em>Workout</em>
+      </span>
+    </div>
+  );
+}
+
+function Logger({
+  store,
+  data,
+  initial,
+  back,
+  finish,
+}: Props & { initial: Session; finish: (s: Session) => void }) {
+  const [s, render] = useState(initial);
+  const [status, update] = useState("Saved");
+  const [error, report] = useState("");
+  const [busy, lock] = useState(false);
+  const pending = useRef<string[]>([]);
+  const queue = useRef(Promise.resolve());
+  const latest = useRef(initial);
+  const failed = useRef(false);
+
+  function edit(action: (draft: Session) => void) {
+    const previous = latest.current;
+    const next = structuredClone(previous);
+    action(next);
+    next.revision = crypto.randomUUID();
+    latest.current = next;
+    render(next);
+    pending.current.push(previous.revision);
+    try {
+      store.cache(next, pending.current);
+    } catch {
+      report("Recovery copy unavailable. Wait for Saved before leaving.");
+    }
+    update("Saving…");
+    queue.current = queue.current
+      .then(async () => {
+        if (failed.current) return;
+        await store.writeDraft(previous.revision, next);
+        pending.current.shift();
+        if (latest.current === next) {
+          update("Saved");
+          store.clearCache(next.revision);
+        }
+      })
+      .catch((e) => {
+        failed.current = true;
+        update("Unsaved");
+        report(String(e));
+      });
+  }
+
+  async function exit(action: "back" | "finish" | "discard") {
+    if (
+      action === "discard" &&
+      !confirm("Discard this workout and all its sets?")
+    )
+      return;
+    if (
+      action === "finish" &&
+      !confirm(
+        "Finish workout? Unchecked sets stay in the record as incomplete.",
+      )
+    )
+      return;
+    lock(true);
+    try {
+      await queue.current;
+      if (failed.current)
+        throw Error("Save failed. Export the recovery copy before reloading.");
+      if (action === "back") {
+        back();
+        return;
+      }
+      const current = await store.read();
+      if (current.active?.revision !== latest.current.revision)
+        throw Error("Session changed elsewhere. Reload before continuing.");
+      const done = { ...latest.current, ended: Date.now(), timer: resetTimer };
+      await store.save(current, {
+        ...current,
+        active: null,
+        history:
+          action === "finish" ? [done, ...current.history] : current.history,
+      });
+      if (action === "finish") finish(done);
+      else back();
+    } catch (e) {
+      report(String(e));
+      lock(false);
+    }
+  }
+
+  function move(index: number, to: number) {
+    edit((d) => {
+      const order = d.blocks.map((b) => b.id);
+      const [item] = d.blocks.splice(index, 1);
+      if (to >= 0) d.blocks.splice(to, 0, item);
+      // Never silently link a different pair after a move.
+      d.blocks.forEach((b, i) => {
+        if (!i || order[order.indexOf(b.id) - 1] !== d.blocks[i - 1].id)
+          b.linked = false;
+      });
+    });
+  }
+  const available = data.exercises.filter(
+    (e) => !e.archived && !s.blocks.some((b) => b.id === e.id),
+  );
+  return (
+    <fieldset disabled={busy} className="logger">
+      <header>
+        <button aria-label="Library" onClick={() => exit("back")}>
+          <ArrowLeft />
+        </button>
+        <div>
+          <small>{status}</small>
+          <h2>{s.name}</h2>
+        </div>
+      </header>
+      {error && (
+        <section role="alert">
+          {error}
+          <button
+            onClick={() => {
+              const a = document.createElement("a");
+              a.href = URL.createObjectURL(
+                new Blob([JSON.stringify({ ...data, active: s })], {
+                  type: "application/json",
+                }),
+              );
+              a.download = "mygym-recovery.json";
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+            }}
+          >
+            Export recovery copy
+          </button>
+        </section>
+      )}
+      <Clock s={s} set={(t) => edit((d) => (d.timer = t))} />
+      {!s.blocks.length && <p>Add an exercise to log your first set.</p>}
+      {s.blocks.map((b, i) => {
+        const hint = data.exercises.find((e) => e.id === b.id)?.notes;
+        return (
+          <section className="block" key={b.id}>
+            {b.linked && <small>SUPERSET WITH PREVIOUS</small>}
+            <article>
+              <span>
+                <h3>{b.name}</h3>
+                <em>
+                  {b.group} · {b.kind}
+                </em>
+              </span>
+              <details
+                onClick={(e) => {
+                  if ((e.target as Element).closest("button"))
+                    e.currentTarget.open = false;
+                }}
+              >
+                <summary aria-label={"Options for " + b.name}>•••</summary>
+                <div className="menu">
+                  {i > 0 && (
+                    <button
+                      onClick={() =>
+                        edit((d) => (d.blocks[i].linked = !b.linked))
+                      }
+                    >
+                      <Link2 />
+                      {b.linked ? "Unlink superset" : "Superset with previous"}
+                    </button>
+                  )}
+                  {i > 0 && (
+                    <button onClick={() => move(i, i - 1)}>
+                      <ArrowUp />
+                      Move up
+                    </button>
+                  )}
+                  {i < s.blocks.length - 1 && (
+                    <button onClick={() => move(i, i + 1)}>
+                      <ArrowDown />
+                      Move down
+                    </button>
+                  )}
+                  <button
+                    onClick={() => {
+                      if (confirm("Remove " + b.name + " and its sets?"))
+                        move(i, -1);
+                    }}
+                  >
+                    <Trash2 />
+                    Remove exercise
+                  </button>
+                </div>
+              </details>
+            </article>
+            {hint && <p>{hint}</p>}
+            <SetRows
+              block={b}
+              previous={lastSets(data.history, b)}
+              change={(fn) => edit((d) => fn(d.blocks[i]))}
+            />
+            <textarea
+              rows={1}
+              placeholder="Exercise notes"
+              aria-label={b.name + " notes"}
+              maxLength={3000}
+              value={b.notes}
+              onChange={(e) =>
+                edit((d) => (d.blocks[i].notes = e.target.value))
+              }
+            />
+          </section>
+        );
+      })}
+      {available.length > 0 && (
+        <select
+          value=""
+          aria-label="Add exercise"
+          onChange={(e) => {
+            const exercise = available.find((x) => x.id === e.target.value)!;
+            edit((d) => d.blocks.push(newBlock(exercise, data.history)));
+          }}
+        >
+          <option value="" disabled>
+            + Add exercise
+          </option>
+          {available.map((e) => (
+            <option value={e.id} key={e.id}>
+              {e.name} · {e.kind}
+            </option>
+          ))}
+        </select>
+      )}
+      <p>
+        Enter kg per dumbbell. Use assisted kg for assisted exercises. Tap a set
+        number for warm-ups and drops.
+      </p>
+      <button onClick={() => exit("discard")}>Discard workout</button>
+      <div className="dock">
+        <button
+          disabled={!s.blocks.some((b) => b.sets.some((x) => x.completed))}
+          className="primary"
+          onClick={() => exit("finish")}
+        >
+          Finish workout
+        </button>
+      </div>
+    </fieldset>
+  );
+}

@@ -26,6 +26,8 @@ import {
   type Exercise,
 } from "./data";
 import { Editor } from "./Editor";
+import { Workout } from "./Workout";
+import { csv } from "./session";
 import "./style.css";
 
 type InstallEvent = Event & { prompt: () => Promise<void> };
@@ -68,7 +70,7 @@ function App() {
           Your <i>journal.</i>
         </h1>
         <p>
-          Keep your routines and training notes together, even when you’re
+          Log your sets and keep your training notes together, even when you’re
           offline.
         </p>
         <button className="primary" onClick={() => choose("personal")}>
@@ -90,9 +92,19 @@ function App() {
 function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
   const [store] = useState(() => new Store(mode));
   useEffect(() => () => store.close(), [store]);
+  const [screen, go] = useState<"init" | "library" | "workout">("init");
+  const [problem, fail] = useState("");
+  useEffect(() => {
+    store
+      .recover()
+      .then(() => store.read())
+      .then((j) => go(j.active ? "workout" : "library"))
+      .catch((e) => fail(String(e)));
+  }, [store]);
   const data = useLiveQuery(
-    () => store.read().catch((e) => String(e)),
-    [store],
+    () =>
+      screen === "init" ? undefined : store.read().catch((e) => String(e)),
+    [store, screen],
   );
   const [settings, show] = useState(false);
   const [routine, tab] = useState(true);
@@ -103,6 +115,13 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
     return (
       <main>
         Unable to load library. {data}
+        <button onClick={leave}>Switch mode</button>
+      </main>
+    );
+  if (problem)
+    return (
+      <main>
+        {problem}
         <button onClick={leave}>Switch mode</button>
       </main>
     );
@@ -127,7 +146,9 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
   return (
     <main>
       {mode === "demo" && <aside>Demo mode · Sample library</aside>}
-      {draft ? (
+      {screen === "workout" ? (
+        <Workout store={store} data={data} back={() => go("library")} />
+      ) : draft ? (
         <Editor {...draft} store={store} done={() => edit(undefined)} />
       ) : settings ? (
         <Preferences
@@ -147,6 +168,10 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
               <Settings />
             </button>
           </header>
+          <button className="primary" onClick={() => go("workout")}>
+            <Dumbbell />
+            {data.active ? "Resume workout" : "Start workout"}
+          </button>
           <nav>
             {["Routines", "Exercises"].map((name, i) => (
               <button
@@ -281,7 +306,9 @@ function Preferences({
         !confirm(
           "Replace the entire " +
             data.mode +
-            " library with " +
+            " journal, including any active session, with " +
+            next.history.length +
+            " finished workouts, " +
             next.exercises.length +
             " exercises and " +
             next.routines.length +
@@ -316,6 +343,22 @@ function Preferences({
         <Download />
         Export JSON
       </button>
+      {data.history.length > 0 && (
+        <button
+          onClick={() => {
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(
+              new Blob([csv(data.history)], { type: "text/csv;charset=utf-8" }),
+            );
+            a.download = "mygym-" + data.mode + "-sets.csv";
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+          }}
+        >
+          <Download />
+          Export finished sets CSV
+        </button>
+      )}
       <label className="file">
         <Upload />
         Restore JSON

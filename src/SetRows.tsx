@@ -1,0 +1,172 @@
+import { useState } from "react";
+import { Check, Plus, Minus, Trash2 } from "lucide-react";
+import {
+  type Block,
+  type Entry,
+  newSet,
+  validEntry,
+  describe,
+} from "./session";
+type Props = {
+  block: Block;
+  previous: Entry[];
+  change: (fn: (b: Block) => void) => void;
+};
+export function SetRows({ block: b, previous, change }: Props) {
+  const [open, select] = useState("");
+  const [error, warn] = useState("");
+  const cardio = b.kind === "Cardio";
+  const body = b.kind === "Bodyweight";
+  const load = b.kind === "Assisted" ? "Assist kg" : cardio ? "Minutes" : "kg";
+  const count = cardio ? "km" : "Reps";
+  return (
+    <>
+      <div className="columns">
+        <span>Set</span>
+        <span>Previous</span>
+        <span>{body ? "" : load}</span>
+        <span>{count}</span>
+        <Check />
+      </div>
+      {b.sets.map((x, i) => {
+        const last = previous[i];
+        function patch(fields: Partial<Entry>) {
+          warn("");
+          change((d) => {
+            const row = d.sets[i];
+            Object.assign(row, fields);
+            if (!validEntry(d, row)) row.completed = false;
+          });
+        }
+        function step(delta: number) {
+          const kg = Number(x.first.replace(",", ".")) || 0;
+          patch({
+            first: String(
+              Number(Math.min(999999, Math.max(0, kg + delta)).toFixed(3)),
+            ),
+          });
+        }
+        function field(key: "first" | "second", label: string) {
+          const integer = key === "second" && !cardio;
+          return (
+            <input
+              aria-label={label + " " + (i + 1)}
+              inputMode={integer ? "numeric" : "decimal"}
+              placeholder="–"
+              value={x[key]}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (
+                  (integer ? /^\d{0,6}$/ : /^\d{0,6}([.,]\d{0,3})?$/).test(
+                    value,
+                  )
+                )
+                  patch({ [key]: value });
+                else
+                  warn(
+                    "Enter " +
+                      (integer ? "whole reps." : "up to three decimal places."),
+                  );
+              }}
+            />
+          );
+        }
+        return (
+          <div key={x.id} className={x.completed ? "logged" : ""}>
+            <div className="columns">
+              <button
+                aria-label={"Set " + (i + 1) + " options"}
+                aria-expanded={open === x.id}
+                onClick={() => select(open === x.id ? "" : x.id)}
+              >
+                {x.type === "Work" ? i + 1 : x.type === "Drop" ? "D" : "W"}
+              </button>
+              <span>
+                {last
+                  ? (last.type === "Work" ? "" : last.type + " · ") +
+                    describe(b, last)
+                  : "—"}
+              </span>
+              {body ? <span /> : field("first", load)}
+              {field("second", count)}
+              <button
+                aria-label={"Complete set " + (i + 1)}
+                aria-pressed={x.completed}
+                onClick={() => {
+                  if (!x.completed && !validEntry(b, x)) {
+                    warn(
+                      cardio
+                        ? "Enter minutes and distance in km."
+                        : body
+                          ? "Enter reps."
+                          : "Enter kg and reps.",
+                    );
+                    return;
+                  }
+                  patch({ completed: !x.completed });
+                }}
+              >
+                <Check />
+              </button>
+            </div>
+            {open === x.id && (
+              <div className="setTools">
+                {!body && !cardio && (
+                  <article>
+                    <button onClick={() => step(-2.5)}>
+                      <Minus />
+                      2.5 kg
+                    </button>
+                    <button onClick={() => step(2.5)}>
+                      <Plus />
+                      2.5 kg
+                    </button>
+                  </article>
+                )}
+                <article>
+                  <select
+                    aria-label="Set type"
+                    value={x.type}
+                    onChange={(e) =>
+                      patch({ type: e.target.value as Entry["type"] })
+                    }
+                  >
+                    <option>Work</option>
+                    <option>Warm-up</option>
+                    <option>Drop</option>
+                  </select>
+                  <button
+                    aria-label="Remove set"
+                    onClick={() => {
+                      if (
+                        (x.completed || x.first || x.second) &&
+                        !confirm("Remove set?")
+                      )
+                        return;
+                      change((d) => d.sets.splice(i, 1));
+                      select("");
+                    }}
+                  >
+                    <Trash2 />
+                  </button>
+                </article>
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {error && <p role="alert">{error}</p>}
+      <button
+        onClick={() =>
+          change((d) =>
+            d.sets.push(newSet(previous[d.sets.length] ?? d.sets.at(-1))),
+          )
+        }
+      >
+        <Plus />
+        Add set
+      </button>
+    </>
+  );
+}
