@@ -13,6 +13,8 @@ import { useToday } from "./Home";
 
 type Point = readonly [string, number];
 function Plot({ points, units }: { points: Point[]; units: string }) {
+  const [expanded, expand] = useState(false);
+  const [limit, show] = useState(100);
   if (!points.length) return <p>No entries in this range.</p>;
   const values = points.map((p) => p[1]);
   const min = Math.min(...values),
@@ -47,33 +49,41 @@ function Plot({ points, units }: { points: Point[]; units: string }) {
           strokeWidth="2.2"
           points={coords.map((p) => p.join(",")).join(" ")}
         />
-        {coords.map(([x, y], i) => (
-          <circle
-            key={i}
-            cx={x}
-            cy={y}
-            r={coords.length > 60 ? 1 : 3.2}
-            fill="currentColor"
-          >
-            <title>
-              {points[i][0]} · {values[i]} {units}
-            </title>
-          </circle>
-        ))}
+        {coords.map(([x, y], i) =>
+          // Keep the complete polyline, but avoid thousands of overlapping markers.
+          i % Math.ceil(coords.length / 120) !== 0 &&
+          i !== coords.length - 1 ? null : (
+            <circle
+              key={i}
+              cx={x}
+              cy={y}
+              r={coords.length > 60 ? 1 : 3.2}
+              fill="currentColor"
+            >
+              <title>
+                {points[i][0]} · {values[i]} {units}
+              </title>
+            </circle>
+          ),
+        )}
       </svg>
       <div className="heading">
         <em>{points[0][0]}</em>
         <em>{points.at(-1)![0]}</em>
       </div>
-      <details>
+      <details onToggle={(e) => expand(e.currentTarget.open)}>
         <summary>View values</summary>
         <div className="scroll">
-          {points.map(([day, n], i) => (
-            <article key={i}>
-              <span>{day}</span>
-              {n} {units}
-            </article>
-          ))}
+          {expanded &&
+            points.slice(0, limit).map(([day, n], i) => (
+              <article key={i}>
+                <span>{day}</span>
+                {n} {units}
+              </article>
+            ))}
+          {expanded && limit < points.length && (
+            <button onClick={() => show(limit + 100)}>Show more values</button>
+          )}
         </div>
       </details>
     </>

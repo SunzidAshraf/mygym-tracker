@@ -63,3 +63,11 @@ The chart plots actual loads in set order. A lighter drop set can lower the line
 The optional weight log allows one entry per local date. Saving again asks before replacing it. Dexie v4 adds an empty weight log to old databases. Only new demo journals receive sample sessions.
 
 Study the migration test in src/data.test.ts and the offline test in e2e/dashboard.spec.ts. After reviewing the practice exercises, integrate the reminder, session summaries, PRs and streaks and move their tests into the application suite.
+
+## Recovery and performance fixes
+
+The library and active draft have separate live subscriptions. Updating a note refreshes the small draft without revalidating all finished sessions. Starting uses an insert so a second start cannot overwrite a draft. Finishing checks the saved revision and moves it into history in one transaction. The full history still needs to be read and written when finishing, so this cost grows with the journal.
+
+A failed write keeps the status at Unsaved. Retry checks the same revision before saving the latest edits. A conflict requires exporting the local recovery copy before choosing to reload if those edits matter. An unreadable temporary copy can be downloaded separately while the last saved session remains accessible.
+
+Tests in e2e/reliability.spec.ts simulate two competing tabs, a failed database write, malformed local recovery data and rejected numeric input. The import tests in src/data.test.ts check timestamp limits and exercise prefill when sessions arrive out of order.
