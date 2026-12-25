@@ -1,6 +1,7 @@
 import Dexie, { type Table } from "dexie";
 import { z } from "zod";
 import { session, type Session } from "./session";
+import { calendar } from "./calendar";
 
 export type Mode = "personal" | "demo";
 export const kinds = ["Weighted", "Bodyweight", "Cardio", "Assisted"] as const;
@@ -19,7 +20,8 @@ export type Routine = z.infer<typeof routine>;
 const schema = z
   .strictObject({
     app: z.literal("MyGym Tracker"),
-    version: z.literal(2),
+    version: z.literal(3),
+    calendar,
     active: session.nullable(),
     history: z.array(session),
     mode: z.enum(["personal", "demo"]),
@@ -30,6 +32,12 @@ const schema = z
   })
   .superRefine((data, ctx) => {
     const ids = new Set(data.exercises.map((e) => e.id));
+    const plans = [
+      ...data.calendar.rules.map((r) => r.plan),
+      ...Object.values(data.calendar.overrides),
+    ];
+    if (plans.some((p) => p && !data.routines.some((r) => r.id === p.id)))
+      ctx.addIssue({ code: "custom", message: "Unknown scheduled routine" });
     const sessions = data.active
       ? [data.active, ...data.history]
       : data.history;
@@ -104,7 +112,8 @@ export function starter(mode: Mode): Journal {
   if (mode === "demo") plan("Demo · Full Body", [11, 6, 1, 16, 23]);
   return {
     app: "MyGym Tracker",
-    version: 2,
+    version: 3,
+    calendar: { rules: [], overrides: {} },
     active: null,
     history: [],
     created: new Date().toISOString(),
@@ -125,6 +134,14 @@ export function validate(input: unknown, mode: Mode) {
     !("history" in input)
   )
     input = { ...input, version: 2, active: null, history: [] };
+  if (
+    input &&
+    typeof input === "object" &&
+    "version" in input &&
+    input.version === 2 &&
+    !("calendar" in input)
+  )
+    input = { ...input, version: 3, calendar: { rules: [], overrides: {} } };
   const result = schema.safeParse(input);
   if (!result.success) throw Error("Invalid or unsupported MyGym backup.");
   if (result.data.mode !== mode)
@@ -148,6 +165,17 @@ export class Store {
         await tx
           .table("library")
           .update("journal", { version: 2, history: [] });
+      });
+    this.db
+      .version(3)
+      .stores({ library: "" })
+      .upgrade(async (tx) => {
+        await tx
+          .table("library")
+          .update("journal", {
+            version: 3,
+            calendar: { rules: [], overrides: {} },
+          });
       });
     this.drafts = this.db.table("drafts");
     this.library = this.db.table("library");

@@ -20,9 +20,12 @@ import {
 } from "./session";
 import { SetRows } from "./SetRows";
 import "./workout.css";
+import { localDate, planned } from "./calendar";
 
 type Props = { store: Store; data: Journal; back: () => void };
 export function Workout({ store, data, back }: Props) {
+  const plan = planned(data.calendar, localDate());
+  const today = data.routines.find((r) => r.id === plan?.id && !r.archived);
   const [summary, show] = useState<Session>();
   const [busy, setBusy] = useState(false);
   const [error, report] = useState("");
@@ -82,7 +85,20 @@ export function Workout({ store, data, back }: Props) {
         </button>
         <h2>Workout</h2>
       </header>
-      <button disabled={busy} className="primary" onClick={() => begin()}>
+      {today && (
+        <button
+          disabled={busy}
+          className="primary"
+          onClick={() => begin(today)}
+        >
+          Start today · {today.name}
+        </button>
+      )}
+      <button
+        disabled={busy}
+        className={today ? "" : "primary"}
+        onClick={() => begin()}
+      >
         <Plus />
         Start empty workout
       </button>

@@ -272,3 +272,50 @@ aside {
     inset: -35% -12%;
   }
 }
+.shortcuts,
+.compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.shortcuts button {
+  margin: 0;
+}
+.weekday {
+  display: grid;
+  grid-template-columns: 30% minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.weekday select {
+  margin: 6px 0;
+}
+.day.row {
+  padding: 10px 12px;
+  margin: 8px 0;
+  min-height: 66px;
+}
+.day.row:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.day.row b {
+  white-space: nowrap;
+  padding-inline: 7px;
+  font-size: 14px;
+  color: #cbd1ce;
+  background: #ffffff08;
+  width: 76px;
+  justify-content: center;
+}
+.day.row.Today,
+.day.row[aria-expanded="true"] {
+  border-color: var(--lime);
+}
+.day.Completed em,
+.day.Today em {
+  color: var(--lime);
+}
+.day.Missed em {
+  color: #ffb89e;
+}

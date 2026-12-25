@@ -1,0 +1,315 @@
+import { useState } from "react";
+import { ArrowLeft, ChevronRight, Trash2 } from "lucide-react";
+import type { Journal, Store } from "./data";
+import { localDate } from "./calendar";
+import { describe, newBlock, type Session } from "./session";
+import { SetRows } from "./SetRows";
+
+type Props = { data: Journal; store: Store; back: () => void };
+const date = (s: Session) =>
+  new Date(s.started).toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+export function History({ data, store, back }: Props) {
+  const [filter, search] = useState("");
+  const [selected, select] = useState("");
+  const [compare, toggle] = useState(false);
+  const [draft, edit] = useState<{ base: Journal; s: Session }>();
+  const [error, report] = useState("");
+  const [busy, lock] = useState(false);
+  const list = [...data.history].sort((a, b) => b.started - a.started);
+  const rows = list.filter(
+    (s) => !filter || localDate(new Date(s.started)) === filter,
+  );
+  const index = list.findIndex((s) => s.id === selected);
+  const current = draft?.s ?? list[index];
+  const previous = list[index + 1];
+  function change(fn: (s: Session) => void) {
+    if (!draft) return;
+    const next = structuredClone(draft.s);
+    fn(next);
+    edit({ ...draft, s: next });
+  }
+  function leave() {
+    if (draft) {
+      if (confirm("Discard unsaved edits?")) edit(undefined);
+    } else if (current) {
+      select("");
+      toggle(false);
+    } else back();
+    report("");
+  }
+  async function save(deleting = false) {
+    if (
+      deleting &&
+      !confirm(
+        "Permanently delete " + current.name + " from " + date(current) + "?",
+      )
+    )
+      return;
+    const base = draft?.base ?? data;
+    const history = base.history.filter((s) => s.id !== current.id);
+    if (!deleting) {
+      if (
+        !current.name.trim() ||
+        !current.blocks.some((b) => b.sets.some((x) => x.completed))
+      ) {
+        report("Enter a name and complete at least one set.");
+        return;
+      }
+      history.push({
+        ...current,
+        name: current.name.trim(),
+        revision: crypto.randomUUID(),
+      });
+      history.sort((a, b) => b.started - a.started);
+    }
+    lock(true);
+    try {
+      await store.save(base, { ...base, history });
+      edit(undefined);
+      report("");
+      if (deleting) {
+        select("");
+        toggle(false);
+      }
+    } catch (e) {
+      report(String(e));
+    } finally {
+      lock(false);
+    }
+  }
+  const available = data.exercises.filter(
+    (e) => !e.archived && !current?.blocks.some((b) => b.id === e.id),
+  );
+  return (
+    <>
+      <header>
+        <button aria-label="Back" disabled={busy} onClick={leave}>
+          <ArrowLeft />
+        </button>
+        <h2>{draft ? "Edit session" : "History"}</h2>
+      </header>
+      {!current ? (
+        <>
+          <label>
+            Filter by date
+            <input
+              type="date"
+              value={filter}
+              onChange={(e) => search(e.target.value)}
+            />
+          </label>
+          {filter && <button onClick={() => search("")}>Clear date</button>}
+          {!rows.length && (
+            <p>
+              {filter
+                ? "No sessions on this date."
+                : "Your finished workouts will appear here."}
+            </p>
+          )}
+          {rows.map((s) => (
+            <button className="row" key={s.id} onClick={() => select(s.id)}>
+              <span>
+                {s.name}
+                <em>{date(s)}</em>
+              </span>
+              <ChevronRight />
+            </button>
+          ))}
+        </>
+      ) : (
+        <fieldset className="logger" disabled={busy}>
+          <small>{date(current)}</small>
+          {draft ? (
+            <>
+              <label>
+                Workout name
+                <input
+                  maxLength={80}
+                  value={current.name}
+                  onChange={(e) => change((s) => (s.name = e.target.value))}
+                />
+              </label>
+              <label>
+                Workout date
+                <input
+                  type="date"
+                  max={localDate()}
+                  value={localDate(new Date(current.started))}
+                  onChange={(e) => {
+                    const key = e.target.value;
+                    if (!key || key > localDate()) return;
+                    change((s) => {
+                      const from = new Date(s.started);
+                      const [year, month, day] = key.split("-").map(Number);
+                      const after = from.setFullYear(year, month - 1, day);
+                      s.ended = s.ended! + after - s.started;
+                      s.started = after;
+                    });
+                  }}
+                />
+              </label>
+            </>
+          ) : (
+            <>
+              <h2>{current.name}</h2>
+              {previous ? (
+                <button aria-pressed={compare} onClick={() => toggle(!compare)}>
+                  {compare
+                    ? "Hide comparison"
+                    : "Compare with previous session"}
+                </button>
+              ) : (
+                <p>No earlier session to compare.</p>
+              )}
+              {compare && previous && (
+                <p>
+                  Previous · {previous.name} · {date(previous)}
+                </p>
+              )}
+            </>
+          )}
+          {current.blocks.map((b, i) => {
+            const old = previous?.blocks.find(
+              (x) => x.id === b.id && x.kind === b.kind,
+            );
+            return (
+              <section key={b.id} className="block">
+                {b.linked && <small>SUPERSET</small>}
+                <h3>{b.name}</h3>
+                {draft ? (
+                  <>
+                    <SetRows
+                      block={b}
+                      previous={old?.sets.filter((x) => x.completed) ?? []}
+                      change={(fn) => change((s) => fn(s.blocks[i]))}
+                    />
+                    <textarea
+                      aria-label={b.name + " notes"}
+                      value={b.notes}
+                      maxLength={3000}
+                      onChange={(e) =>
+                        change((s) => (s.blocks[i].notes = e.target.value))
+                      }
+                    />
+                    <button
+                      onClick={() => {
+                        if (confirm("Remove exercise from this session?"))
+                          change((s) => {
+                            s.blocks.splice(i, 1);
+                            if (s.blocks[i]) s.blocks[i].linked = false;
+                          });
+                      }}
+                    >
+                      Remove exercise
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <div className={compare && previous ? "compare" : ""}>
+                      {[b, ...(compare && previous ? [old] : [])].map(
+                        (block, k) => (
+                          <div key={k}>
+                            {compare && previous && (
+                              <em>{k ? "Previous" : "Selected"}</em>
+                            )}
+                            {block ? (
+                              block.sets.map((x) => (
+                                <p key={x.id}>
+                                  {x.completed
+                                    ? describe(block, x)
+                                    : "Incomplete · " +
+                                      (x.first || "–") +
+                                      " / " +
+                                      (x.second || "–")}
+                                  {x.type === "Work" ? "" : " · " + x.type}
+                                </p>
+                              ))
+                            ) : (
+                              <p>Not performed</p>
+                            )}
+                            {block?.notes && <p>{block.notes}</p>}
+                          </div>
+                        ),
+                      )}
+                    </div>
+                  </>
+                )}
+              </section>
+            );
+          })}
+          {draft ? (
+            <>
+              {available.length > 0 && (
+                <select
+                  aria-label="Add exercise"
+                  value=""
+                  onChange={(e) =>
+                    change((s) =>
+                      s.blocks.push(
+                        newBlock(
+                          available.find((x) => x.id === e.target.value)!,
+                          [],
+                        ),
+                      ),
+                    )
+                  }
+                >
+                  <option value="" disabled>
+                    Add exercise
+                  </option>
+                  {available.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <button className="primary" onClick={() => save()}>
+                Save changes
+              </button>
+            </>
+          ) : (
+            <>
+              {compare &&
+                previous &&
+                previous.blocks
+                  .filter(
+                    (b) =>
+                      !current.blocks.some(
+                        (x) => x.id === b.id && x.kind === b.kind,
+                      ),
+                  )
+                  .map((b) => (
+                    <section className="block" key={b.id}>
+                      <em>Previous only</em>
+                      <h3>{b.name}</h3>
+                      {b.sets
+                        .filter((x) => x.completed)
+                        .map((x) => (
+                          <p key={x.id}>{describe(b, x)}</p>
+                        ))}
+                    </section>
+                  ))}
+              <button
+                onClick={() => {
+                  toggle(false);
+                  edit({ base: data, s: current });
+                }}
+              >
+                Edit workout
+              </button>
+              <button onClick={() => save(true)}>
+                <Trash2 />
+                Delete workout
+              </button>
+            </>
+          )}
+        </fieldset>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </>
+  );
+}

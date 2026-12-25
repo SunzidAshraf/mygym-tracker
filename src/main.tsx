@@ -26,6 +26,9 @@ import {
   type Exercise,
 } from "./data";
 import { Editor } from "./Editor";
+import { Schedule } from "./Schedule";
+import { History } from "./History";
+import { CalendarDays, History as HistoryIcon } from "lucide-react";
 import { Workout } from "./Workout";
 import { csv } from "./session";
 import "./style.css";
@@ -92,7 +95,9 @@ function App() {
 function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
   const [store] = useState(() => new Store(mode));
   useEffect(() => () => store.close(), [store]);
-  const [screen, go] = useState<"init" | "library" | "workout">("init");
+  const [screen, go] = useState<
+    "init" | "library" | "workout" | "schedule" | "history"
+  >("init");
   const [problem, fail] = useState("");
   useEffect(() => {
     store
@@ -146,7 +151,11 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
   return (
     <main>
       {mode === "demo" && <aside>Demo mode · Sample library</aside>}
-      {screen === "workout" ? (
+      {screen === "schedule" ? (
+        <Schedule data={data} store={store} back={() => go("library")} />
+      ) : screen === "history" ? (
+        <History data={data} store={store} back={() => go("library")} />
+      ) : screen === "workout" ? (
         <Workout store={store} data={data} back={() => go("library")} />
       ) : draft ? (
         <Editor {...draft} store={store} done={() => edit(undefined)} />
@@ -172,6 +181,14 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
             <Dumbbell />
             {data.active ? "Resume workout" : "Start workout"}
           </button>
+          <div className="shortcuts">
+            <button onClick={() => go("schedule")}>
+              <CalendarDays /> Schedule
+            </button>
+            <button onClick={() => go("history")}>
+              <HistoryIcon /> History
+            </button>
+          </div>
           <nav>
             {["Routines", "Exercises"].map((name, i) => (
               <button

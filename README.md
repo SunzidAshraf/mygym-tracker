@@ -1,6 +1,6 @@
 # MyGym Tracker
 
-A personal Android-friendly gym journal for training with one hand and unreliable reception. Plan sessions and log workouts offline. Phase 2 includes a manual rest timer and session recovery.
+A personal Android-friendly gym journal for training with one hand and unreliable reception. Plan sessions and log workouts offline. Phase 3 adds weekly planning, date overrides and editable session history.
 
 ## Live demo
 
@@ -8,7 +8,12 @@ A personal Android-friendly gym journal for training with one hand and unreliabl
 
 <img src="docs/welcome.png" width="240" alt="Welcome and mode choice"> <img src="docs/library.png" width="240" alt="Four starter routines"> <img src="docs/workout.png" width="240" alt="Offline set logging using test data">
 
+<img src="docs/schedule.png" width="240" alt="Weekly calendar with date overrides"> <img src="docs/history.png" width="240" alt="Side by side comparison of test sets">
+
 ## Working features
+
+- Monday–Sunday template with dated versions and single-date moves. Launch the scheduled routine from Workout.
+- Filter history by local date, edit a session, compare with the immediately preceding session or delete with confirmation.
 
 - Start an empty workout or choose a routine. Tap a check to repeat a previous set. Tap the set number for warm-ups, drops, removal or 2.5 kg adjustments. The exercise menu supports reordering and superset links.
 - Weighted, assisted, bodyweight and cardio entries. The 90-second timer starts manually. Paused and running states survive a reload.
@@ -40,7 +45,7 @@ Open the printed localhost address. In another terminal run `npm run e2e` with C
 
 ## Architecture and decisions
 
-React renders the selected mode and library. Editor.tsx keeps a library draft until Save. The Store in src/data.ts is the only IndexedDB interface. Dexie schema v2 keeps the active workout separate from the library and finished sessions. A transaction checks the revision before writing. Zod validates imports and saved data, including older v1 backups. A temporary localStorage copy covers the interval before IndexedDB confirms a workout edit.
+React renders the selected mode and library. Editor.tsx keeps a library draft until Save. The Store in src/data.ts is the only IndexedDB interface. Dexie schema v3 keeps the active workout separate from the library and finished sessions. A transaction checks the revision before writing. Zod validates imports and saved data, including older v1 and v2 backups. A temporary localStorage copy covers the interval before IndexedDB confirms a workout edit.
 
 Vite builds relative asset URLs for a repository subpath. Workbox caches the app files. The browser stores journal data separately in IndexedDB. Future database changes need additive, tested migrations and backward-compatible backup readers.
 
@@ -52,7 +57,7 @@ Keep exports outside the repository. JSON backups are readable plaintext. Git ig
 
 ## Known limits
 
-The browser can deny persistent storage. Clearing site data removes local copies. Export before switching devices, browsers or hosts. Use one workout tab at a time. The timer follows the device clock and has no background alarm. Physical Android testing is pending. Summary totals and reminders await the author's calculations. Choose routines manually until scheduling is available. Finished workouts are stored and exported, but history browsing, PRs, charts and sample history are pending. The screenshots use isolated test data.
+The browser can deny persistent storage. Clearing site data removes local copies. Export before switching devices, browsers or hosts. Use one workout tab at a time. The timer follows the device clock and has no background alarm. Physical Android testing is pending. Summary totals and reminders await the author's calculations. The device time zone determines workout dates. PRs, streaks, charts and sample history are pending. The screenshots use isolated test data.
 
 ## How I used AI
 

@@ -31,7 +31,7 @@ Practice question — why is a prefilled set still unchecked? Look for the diffe
 
 ## Later phases
 
-- **Phase 3** will preserve old schedule versions and derive records from history. Recomputing costs more work but avoids keeping invalid records after a deletion. Write record and streak tests before implementing those calculations.
+- **Phase 3** still needs the record and streak calculations.
 - **Phase 4** will combine the same tested functions into the dashboard, progress charts and clearly labelled demo history.
 
 ## Interview practice
@@ -43,3 +43,13 @@ Explain why an offline cache cannot replace a backup. Then explain what happens 
 - `feat: build offline exercise library with isolated demo and validated backups`
 - `test: define backup reminder and workout calculation contracts`
 - After review, `feat: add tested backup reminders and session calculations`
+
+## Phase 3 · Schedule and history
+
+A weekly rule stores its weekday and the date it first applies. When looking up Monday, use the latest Monday rule effective on that date. An override takes priority, including an explicit rest day. Moving a workout writes two overrides in one transaction. This preserves past assignments without creating an infinite list of calendar dates.
+
+Routine labels are snapshots. The workout launcher uses the current exercise list for that routine. Archived routines stay visible on the calendar and need to be reassigned before use. Days start at local midnight. A finished workout with a completed non-warm-up set marks that date complete even if you substituted a different routine. For streaks, only pass scheduled days to the exercise function.
+
+History sorts by workout start time. Comparison uses the immediately preceding session regardless of the date filter. Exercises match by ID and type. Changes to a finished session require Save, while live workouts autosave. A stale history editor cannot overwrite a newer version of the journal.
+
+Try the six new tests with npx vitest run practice/records.test.ts. They are intentionally failing. Implement streak first, then records in practice/records.ts. Decide how to distinguish the initial baseline from an improvement. Check the deletion case by supplying the remaining sessions to the same function. No PR table needs to be maintained.
