@@ -28,7 +28,8 @@ import {
 import { Editor } from "./Editor";
 import { Schedule } from "./Schedule";
 import { History } from "./History";
-import { CalendarDays, History as HistoryIcon } from "lucide-react";
+import { Home, Bottom, type Tab } from "./Home";
+import { Progress } from "./Progress";
 import { Workout } from "./Workout";
 import { csv } from "./session";
 import "./style.css";
@@ -38,8 +39,49 @@ let install: InstallEvent | undefined;
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   install = e as InstallEvent;
+  window.dispatchEvent(new Event("mygym-install-ready"));
 });
 window.addEventListener("appinstalled", () => (install = undefined));
+
+function InstallPrompt() {
+  const [ready, offer] = useState(!!install);
+  useEffect(() => {
+    const enable = () => offer(true);
+    const disable = () => offer(false);
+    window.addEventListener("mygym-install-ready", enable);
+    window.addEventListener("appinstalled", disable);
+    return () => {
+      window.removeEventListener("mygym-install-ready", enable);
+      window.removeEventListener("appinstalled", disable);
+    };
+  }, []);
+  if (!ready || !install || localStorage.getItem("mygym-install-hidden"))
+    return null;
+  return (
+    <article>
+      <button
+        onClick={async () => {
+          const event = install;
+          install = undefined;
+          offer(false);
+          await event?.prompt();
+        }}
+      >
+        <Smartphone />
+        Install MyGym
+      </button>
+      <button
+        aria-label="Dismiss install prompt"
+        onClick={() => {
+          localStorage.setItem("mygym-install-hidden", "1");
+          offer(false);
+        }}
+      >
+        ×
+      </button>
+    </article>
+  );
+}
 
 function App() {
   const [mode, set] = useState<Mode | null>(() =>
@@ -95,15 +137,13 @@ function App() {
 function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
   const [store] = useState(() => new Store(mode));
   useEffect(() => () => store.close(), [store]);
-  const [screen, go] = useState<
-    "init" | "library" | "workout" | "schedule" | "history"
-  >("init");
+  const [screen, go] = useState<"init" | "library" | Tab>("init");
   const [problem, fail] = useState("");
   useEffect(() => {
     store
       .recover()
       .then(() => store.read())
-      .then((j) => go(j.active ? "workout" : "library"))
+      .then((j) => go(j.active ? "workout" : "home"))
       .catch((e) => fail(String(e)));
   }, [store]);
   const data = useLiveQuery(
@@ -112,6 +152,10 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
     [store, screen],
   );
   const [settings, show] = useState(false);
+  const [editingHistory, guard] = useState(false);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [screen, settings]);
   const [routine, tab] = useState(true);
   const [archived, filter] = useState(false);
   const [query, search] = useState("");
@@ -148,15 +192,40 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
     });
   }
   const label = routine ? "routine" : "exercise";
+  const showNav =
+    !draft &&
+    !editingHistory &&
+    !settings &&
+    !(screen === "workout" && data.active);
   return (
-    <main>
-      {mode === "demo" && <aside>Demo mode · Sample library</aside>}
-      {screen === "schedule" ? (
-        <Schedule data={data} store={store} back={() => go("library")} />
+    <main className={showNav ? "withNav" : ""}>
+      {mode === "demo" && (
+        <aside>
+          Demo mode · Sample data{" "}
+          {showNav && <button onClick={leave}>Exit demo</button>}
+        </aside>
+      )}
+      {screen === "home" && !settings && <InstallPrompt />}
+      {screen === "home" && !settings ? (
+        <Home data={data} go={go} settings={() => show(true)} />
+      ) : screen === "progress" ? (
+        <Progress data={data} store={store} />
+      ) : screen === "schedule" ? (
+        <Schedule data={data} store={store} back={() => go("home")} />
       ) : screen === "history" ? (
-        <History data={data} store={store} back={() => go("library")} />
+        <History
+          data={data}
+          store={store}
+          back={() => go("home")}
+          guard={guard}
+        />
       ) : screen === "workout" ? (
-        <Workout store={store} data={data} back={() => go("library")} />
+        <Workout
+          store={store}
+          data={data}
+          back={() => go("home")}
+          library={() => go("library")}
+        />
       ) : draft ? (
         <Editor {...draft} store={store} done={() => edit(undefined)} />
       ) : settings ? (
@@ -181,14 +250,6 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
             <Dumbbell />
             {data.active ? "Resume workout" : "Start workout"}
           </button>
-          <div className="shortcuts">
-            <button onClick={() => go("schedule")}>
-              <CalendarDays /> Schedule
-            </button>
-            <button onClick={() => go("history")}>
-              <HistoryIcon /> History
-            </button>
-          </div>
           <nav>
             {["Routines", "Exercises"].map((name, i) => (
               <button
@@ -273,6 +334,7 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
           </div>
         </>
       )}
+      {showNav && <Bottom screen={screen} go={go} />}
     </main>
   );
 }
@@ -323,7 +385,7 @@ function Preferences({
         !confirm(
           "Replace the entire " +
             data.mode +
-            " journal, including any active session, with " +
+            " journal, including the schedule, weight log and any active session, with " +
             next.history.length +
             " finished workouts, " +
             next.exercises.length +
@@ -418,3 +480,4 @@ function Preferences({
 }
 
 createRoot(document.getElementById("root")!).render(<App />);
+import "./dashboard.css";

@@ -6,6 +6,7 @@ test("cancel restore, reject broken input, preserve edited order", async ({
     page.getByRole("button", { name, exact: true }).click();
   await page.goto("/");
   await click("Explore demo");
+  await click("Library");
   await click("Settings");
   page.once("dialog", (d) => d.accept());
   const download = page.waitForEvent("download");

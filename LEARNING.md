@@ -32,7 +32,7 @@ Practice question — why is a prefilled set still unchecked? Look for the diffe
 ## Later phases
 
 - **Phase 3** still needs the record and streak calculations.
-- **Phase 4** will combine the same tested functions into the dashboard, progress charts and clearly labelled demo history.
+- **Phase 4** displays recorded data. Calculated metrics depend on the practice functions.
 
 ## Interview practice
 
@@ -53,3 +53,13 @@ Routine labels are snapshots. The workout launcher uses the current exercise lis
 History sorts by workout start time. Comparison uses the immediately preceding session regardless of the date filter. Exercises match by ID and type. Changes to a finished session require Save, while live workouts autosave. A stale history editor cannot overwrite a newer version of the journal.
 
 Try the six new tests with npx vitest run practice/records.test.ts. They are intentionally failing. Implement streak first, then records in practice/records.ts. Decide how to distinguish the initial baseline from an improvement. Check the deletion case by supplying the remaining sessions to the same function. No PR table needs to be maintained.
+
+## Phase 4 · Dashboard and progress
+
+Home and Progress use the same activity list. A finished session needs at least one checked work or drop set. Two qualifying sessions on the same local day count as two workouts and one training day. Calendar ranges start on Monday, the first of the month or January 1. Weekly and monthly bars include empty periods inside that range.
+
+The chart plots actual loads in set order. A lighter drop set can lower the line without implying that strength declined. Expand View values to read each point. SVG keeps the chart small and offline. The trade-off is maintaining labels and accessibility ourselves.
+
+The optional weight log allows one entry per local date. Saving again asks before replacing it. Dexie v4 adds an empty weight log to old databases. Only new demo journals receive sample sessions.
+
+Study the migration test in src/data.test.ts and the offline test in e2e/dashboard.spec.ts. After reviewing the practice exercises, integrate the reminder, session summaries, PRs and streaks and move their tests into the application suite.

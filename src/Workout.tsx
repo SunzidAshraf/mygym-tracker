@@ -23,7 +23,12 @@ import "./workout.css";
 import { localDate, planned } from "./calendar";
 
 type Props = { store: Store; data: Journal; back: () => void };
-export function Workout({ store, data, back }: Props) {
+export function Workout({
+  store,
+  data,
+  back,
+  library,
+}: Props & { library: () => void }) {
   const plan = planned(data.calendar, localDate());
   const today = data.routines.find((r) => r.id === plan?.id && !r.archived);
   const [summary, show] = useState<Session>();
@@ -80,7 +85,7 @@ export function Workout({ store, data, back }: Props) {
   return (
     <>
       <header>
-        <button aria-label="Library" onClick={back}>
+        <button aria-label="Back" onClick={back}>
           <ArrowLeft />
         </button>
         <h2>Workout</h2>
@@ -102,6 +107,7 @@ export function Workout({ store, data, back }: Props) {
         <Plus />
         Start empty workout
       </button>
+      <button onClick={library}>Library</button>
       <h3>Choose a routine</h3>
       {data.routines
         .filter((r) => !r.archived)
@@ -271,7 +277,7 @@ function Logger({
   return (
     <fieldset disabled={busy} className="logger">
       <header>
-        <button aria-label="Library" onClick={() => exit("back")}>
+        <button aria-label="Back to Home" onClick={() => exit("back")}>
           <ArrowLeft />
         </button>
         <div>

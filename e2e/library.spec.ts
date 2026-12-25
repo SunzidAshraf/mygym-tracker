@@ -8,6 +8,7 @@ test("offline library, backup and separate demo", async ({ page, context }) => {
     await navigator.serviceWorker.ready;
   });
   await click("Open my journal");
+  await click("Library");
   await page.getByText("Back & Biceps").waitFor();
   await page.screenshot({ path: "docs/library.png", fullPage: true });
   await click("Exercises");
@@ -32,6 +33,7 @@ test("offline library, backup and separate demo", async ({ page, context }) => {
   await page.getByText("Test A").waitFor();
   await context.setOffline(true);
   await page.reload();
+  await click("Library");
   await page.getByText("Test A").waitFor();
   await click("Settings");
   page.once("dialog", (dialog) => dialog.accept());
@@ -51,6 +53,7 @@ test("offline library, backup and separate demo", async ({ page, context }) => {
   await click("Settings");
   await click("Switch mode");
   await click("Explore demo");
+  await click("Library");
   await page.getByText("Demo · Full Body").waitFor();
   await expect(page.getByText("Test A")).toHaveCount(0);
 });

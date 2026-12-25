@@ -1,0 +1,323 @@
+import { useState } from "react";
+import { Trophy, Trash2 } from "lucide-react";
+import type { Journal, Store } from "./data";
+import {
+  activity,
+  groupRows,
+  periodStart,
+  ranges,
+  type RangeName,
+} from "./dashboard";
+import { dateOf, offset } from "./calendar";
+import { useToday } from "./Home";
+
+type Point = readonly [string, number];
+function Plot({ points, units }: { points: Point[]; units: string }) {
+  if (!points.length) return <p>No entries in this range.</p>;
+  const values = points.map((p) => p[1]);
+  const min = Math.min(...values),
+    max = Math.max(...values);
+  const coords = values.map((v, i) => [
+    values.length === 1 ? 150 : 8 + (i * 284) / (values.length - 1),
+    max === min ? 54 : 96 - (84 * (v - min)) / (max - min),
+  ]);
+  return (
+    <>
+      <div className="plotLabel">
+        {points.at(-1)![1]} {units}
+        <em>Latest</em>
+      </div>
+      <svg
+        className="plot"
+        viewBox="0 0 300 110"
+        aria-label={units + " over time"}
+        role="img"
+      >
+        {[12, 54, 96].map((y) => (
+          <path
+            key={y}
+            d={"M0 " + y + " h300"}
+            stroke="#424740"
+            strokeDasharray="3 5"
+          />
+        ))}
+        <polyline
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          points={coords.map((p) => p.join(",")).join(" ")}
+        />
+        {coords.map(([x, y], i) => (
+          <circle
+            key={i}
+            cx={x}
+            cy={y}
+            r={coords.length > 60 ? 1 : 3.2}
+            fill="currentColor"
+          >
+            <title>
+              {points[i][0]} · {values[i]} {units}
+            </title>
+          </circle>
+        ))}
+      </svg>
+      <div className="heading">
+        <em>{points[0][0]}</em>
+        <em>{points.at(-1)![0]}</em>
+      </div>
+      <details>
+        <summary>View values</summary>
+        <div className="scroll">
+          {points.map(([day, n], i) => (
+            <article key={i}>
+              <span>{day}</span>
+              {n} {units}
+            </article>
+          ))}
+        </div>
+      </details>
+    </>
+  );
+}
+function Bars({ items }: { items: Point[] }) {
+  const max = Math.max(1, ...items.map((p) => p[1]));
+  if (!items.length) return <p>No work sets in this range.</p>;
+  return (
+    <div className="scroll">
+      {items.map(([label, n]) => (
+        <div className="bar" key={label}>
+          <em>{label}</em>
+          <div>
+            <div style={{ width: (n / max) * 100 + "%" }} />
+          </div>
+          {n}
+        </div>
+      ))}
+    </div>
+  );
+}
+type Props = { data: Journal; store: Store };
+export function Progress({ data, store }: Props) {
+  const today = useToday();
+  const [range, select] = useState<RangeName>("Month");
+  const [tab, view] = useState("Training");
+  const [id, pick] = useState("");
+  const [unit, group] = useState<"Week" | "Month">("Week");
+  const rows = activity(data.history, range, today);
+  const sets = rows.flatMap((r) => r.sets.map((s) => ({ ...s, day: r.day })));
+  const weighted = sets.filter((s) => s.block.kind === "Weighted");
+  const names = new Map(weighted.map((s) => [s.block.id, s.block.name]));
+  const current = names.has(id) ? id : weighted[0]?.block.id;
+  const points = weighted
+    .filter((s) => s.block.id === current)
+    .map((s) => [s.day, Number(s.entry.first.replace(",", "."))] as const);
+  const groups = [...new Set(sets.map((s) => s.block.group))]
+    .map(
+      (name) =>
+        [name, sets.filter((s) => s.block.group === name).length] as const,
+    )
+    .sort((a, b) => b[1] - a[1]);
+  const counts = new Map(groupRows(rows, unit));
+  const from = periodStart(range, today);
+  const periods: Point[] = [];
+  for (
+    let key = periodStart(unit, from || rows[0]?.day || today);
+    key <= today;
+  ) {
+    const label = unit === "Week" ? key : key.slice(0, 7);
+    periods.push([label, counts.get(label) ?? 0]);
+    key =
+      unit === "Week" ? offset(key, 7) : offset(key, 32).slice(0, 7) + "-01";
+  }
+  return (
+    <>
+      <small>MYGYM TRACKER</small>
+      <h2>Progress</h2>
+      <nav>
+        {["Training", "PRs", "Body weight"].map((t) => (
+          <button
+            className={tab === t ? "active" : ""}
+            key={t}
+            onClick={() => view(t)}
+          >
+            {t}
+          </button>
+        ))}
+      </nav>
+      <div className="range">
+        {ranges.map((r) => (
+          <button key={r} aria-pressed={r === range} onClick={() => select(r)}>
+            {r === "All" ? "All time" : r}
+          </button>
+        ))}
+      </div>
+      <em>
+        {from ? dateOf(from).toLocaleDateString() : "First entry"} –{" "}
+        {dateOf(today).toLocaleDateString()}
+      </em>
+      {tab === "Body weight" ? (
+        <Weight data={data} store={store} from={from} today={today} />
+      ) : tab === "PRs" ? (
+        <section className="panel">
+          <h3>
+            <Trophy /> Personal records
+          </h3>
+          <p>
+            {rows.length
+              ? "Record calculations are pending. Your completed sets are saved in History."
+              : "No workouts in this range. Your first session sets the baseline."}
+          </p>
+        </section>
+      ) : (
+        <>
+          <section className="panel">
+            <div className="heading">
+              <h3>{rows.length} workouts</h3>
+              <select
+                aria-label="Group workouts"
+                value={unit}
+                onChange={(e) => group(e.target.value as typeof unit)}
+              >
+                <option value="Week">Weekly</option>
+                <option value="Month">Monthly</option>
+              </select>
+            </div>
+            {rows.length ? (
+              <Bars items={periods.reverse()} />
+            ) : (
+              <p>Finish a workout with a work set to see your activity.</p>
+            )}
+          </section>
+          <section className="panel">
+            <h3>Strength trend</h3>
+            {names.size ? (
+              <>
+                <select
+                  aria-label="Exercise trend"
+                  value={current}
+                  onChange={(e) => pick(e.target.value)}
+                >
+                  {[...names].map(([key, name]) => (
+                    <option key={key} value={key}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+                <em>Weight per completed work set, in order</em>
+                <Plot points={points} units="kg" />
+              </>
+            ) : (
+              <p>Log a weighted exercise to see your working weights.</p>
+            )}
+          </section>
+          <section className="panel">
+            <h3>Sets by muscle group</h3>
+            <Bars items={groups} />
+            <em>Warm-ups and incomplete sets excluded.</em>
+          </section>
+          <em>Total volume and estimated 1RM are pending.</em>
+        </>
+      )}
+    </>
+  );
+}
+function Weight({
+  data,
+  store,
+  today,
+  from,
+}: Props & { today: string; from: string }) {
+  const [date, choose] = useState(today);
+  const [kg, type] = useState("");
+  const [message, report] = useState("");
+  const [busy, lock] = useState(false);
+  const points = Object.entries(data.weights)
+    .filter(([key]) => key >= from && key <= today)
+    .sort(([a], [b]) => a.localeCompare(b));
+  async function save(key: string, remove = false) {
+    const weights = { ...data.weights };
+    if (remove) {
+      if (!confirm("Delete the weight entry for " + key + "?")) return;
+      delete weights[key];
+    } else {
+      const n = Number(kg.replace(",", "."));
+      if (
+        !key ||
+        key > today ||
+        !/^\d+([.,]\d+)?$/.test(kg) ||
+        !Number.isFinite(n) ||
+        n <= 0
+      ) {
+        report("Enter a date through today and a positive weight.");
+        return;
+      }
+      if (weights[key] && !confirm("Replace the entry for " + key + "?"))
+        return;
+      weights[key] = n;
+    }
+    lock(true);
+    try {
+      await store.save(data, { ...data, weights });
+      type("");
+      report(
+        remove
+          ? "Entry deleted."
+          : key < from
+            ? "Saved outside this range."
+            : "Entry saved.",
+      );
+    } catch (e) {
+      report(String(e));
+    } finally {
+      lock(false);
+    }
+  }
+  return (
+    <fieldset disabled={busy} className="logger">
+      <section className="panel">
+        <h3>Body weight · optional</h3>
+        <label>
+          Entry date
+          <input
+            type="date"
+            max={today}
+            value={date}
+            onChange={(e) => choose(e.target.value)}
+          />
+        </label>
+        <label>
+          Weight in kg
+          <input
+            inputMode="decimal"
+            value={kg}
+            placeholder={String(data.weights[date] ?? "kg")}
+            onChange={(e) => type(e.target.value)}
+          />
+        </label>
+        <button className="primary" onClick={() => save(date)}>
+          Save weight
+        </button>
+        <em role="status">{message}</em>
+      </section>
+      <section className="panel">
+        <h3>Weight log</h3>
+        <Plot points={points} units="kg" />
+        <div className="scroll">
+          {[...points].reverse().map(([key, value]) => (
+            <article key={key}>
+              <span>
+                {key} · {value} kg
+              </span>
+              <button
+                aria-label={"Delete " + key}
+                onClick={() => save(key, true)}
+              >
+                <Trash2 />
+              </button>
+            </article>
+          ))}
+        </div>
+      </section>
+    </fieldset>
+  );
+}

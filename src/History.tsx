@@ -1,21 +1,30 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { ArrowLeft, ChevronRight, Trash2 } from "lucide-react";
 import type { Journal, Store } from "./data";
 import { localDate } from "./calendar";
 import { describe, newBlock, type Session } from "./session";
 import { SetRows } from "./SetRows";
 
-type Props = { data: Journal; store: Store; back: () => void };
+type Props = {
+  data: Journal;
+  store: Store;
+  back: () => void;
+  guard: (value: boolean) => void;
+};
 const date = (s: Session) =>
   new Date(s.started).toLocaleString(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
   });
-export function History({ data, store, back }: Props) {
+export function History({ data, store, back, guard }: Props) {
   const [filter, search] = useState("");
   const [selected, select] = useState("");
   const [compare, toggle] = useState(false);
   const [draft, edit] = useState<{ base: Journal; s: Session }>();
+  useEffect(() => {
+    guard(Boolean(draft));
+    return () => guard(false);
+  }, [!!draft, guard]);
   const [error, report] = useState("");
   const [busy, lock] = useState(false);
   const list = [...data.history].sort((a, b) => b.started - a.started);

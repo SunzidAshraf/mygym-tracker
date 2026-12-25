@@ -72,7 +72,7 @@ test("remove, resume from library and discard only after confirmation", async ({
   await expect(
     p.getByText("Add an exercise to log your first set."),
   ).toBeVisible();
-  await button(p, "Library").click();
+  await button(p, "Back to Home").click();
   await button(p, "Resume workout").click();
   p.once("dialog", (d) => d.dismiss());
   await button(p, "Discard workout").click();
