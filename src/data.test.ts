@@ -1,9 +1,83 @@
 import "fake-indexeddb/auto";
-import { test, expect, afterEach } from "vitest";
+import { test, expect, afterEach, vi } from "vitest";
 import Dexie from "dexie";
-import { Store, validate } from "./data";
+import { Store, validate, starter } from "./data";
+import { start, csv, newBlock, validEntry } from "./session";
+
+test("upgrade a phase one database and a phase one export", async () => {
+  const { active, history, ...base } = starter("personal");
+  const original = { ...base, version: 1 };
+  const old = new Dexie("mygym-personal");
+  old.version(1).stores({ library: "" });
+  await old.table("library").add(original, "journal");
+  old.close();
+  expect(await personal.read()).toEqual({ ...base, active, history });
+  expect(validate(original, "personal")).toEqual(await personal.read());
+});
+test("workout backup preserves active and finished sessions after wipe", async () => {
+  const j = await personal.read();
+  const done = start(j, j.routines[0]);
+  done.ended = Date.now();
+  done.blocks[0].notes = '=unsafe, "text"';
+  const active = start(j, j.routines[1]);
+  await personal.save(j, { ...j, active, history: [done] });
+  const updated = { ...active, revision: crypto.randomUUID() };
+  updated.blocks[0].sets[0].first = "12.";
+  await personal.writeDraft(active.revision, updated);
+  await expect(personal.writeDraft(active.revision, updated)).rejects.toThrow();
+  const saved = personal.backup(await personal.read());
+  const raw = JSON.stringify(saved);
+  personal.close();
+  await Dexie.delete("mygym-personal");
+  personal = new Store("personal");
+  await personal.save(
+    await personal.read(),
+    validate(JSON.parse(raw), "personal"),
+  );
+  expect(await personal.read()).toEqual(saved);
+  expect(csv(saved.history)).toContain(`"'=unsafe, ""text"""`);
+});
+test("bodyweight, assisted and cardio fields are distinct", () => {
+  for (const kind of ["Assisted", "Cardio", "Bodyweight"] as const) {
+    const b = newBlock(
+      starter("personal").exercises.find((e) => e.kind === kind)!,
+      [],
+    );
+    const x = b.sets[0];
+    expect(validEntry(b, x)).toBe(false);
+    x.second = "5";
+    expect(validEntry(b, x)).toBe(kind === "Bodyweight");
+    x.first = "12.5";
+    expect(validEntry(b, x)).toBe(kind !== "Bodyweight");
+  }
+});
 let personal = new Store("personal");
 let demo = new Store("demo");
+test("recover pending keystrokes without replacing a different revision", async () => {
+  const memory = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    setItem: (k: string, v: string) => memory.set(k, v),
+    getItem: (k: string) => memory.get(k),
+    removeItem: (k: string) => memory.delete(k),
+  });
+  try {
+    const j = await personal.read();
+    const active = start(j, j.routines[0]);
+    await personal.save(j, { ...j, active });
+    const next = structuredClone(active);
+    next.revision = crypto.randomUUID();
+    next.blocks[0].notes = "just typed";
+    personal.cache(next, [active.revision]);
+    await personal.recover();
+    expect((await personal.read()).active).toEqual(next);
+    expect(memory.size).toBe(0);
+    personal.cache(active, [crypto.randomUUID()]);
+    await personal.recover();
+    expect((await personal.read()).active).toEqual(next);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 afterEach(async () => {
   personal.close();
   personal = new Store("personal");
@@ -27,7 +101,7 @@ test("reject broken references, unknown fields, wrong versions and stale writes"
   for (const changes of [
     { exercises: [] },
     { future: true },
-    { version: 2 },
+    { version: 3 },
     { routines: [...j.routines, j.routines[0]] },
   ]) {
     await expect(personal.save(j, { ...j, ...changes })).rejects.toThrow();

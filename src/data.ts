@@ -1,5 +1,6 @@
 import Dexie, { type Table } from "dexie";
 import { z } from "zod";
+import { session, type Session } from "./session";
 
 export type Mode = "personal" | "demo";
 export const kinds = ["Weighted", "Bodyweight", "Cardio", "Assisted"] as const;
@@ -18,7 +19,9 @@ export type Routine = z.infer<typeof routine>;
 const schema = z
   .strictObject({
     app: z.literal("MyGym Tracker"),
-    version: z.literal(1),
+    version: z.literal(2),
+    active: session.nullable(),
+    history: z.array(session),
     mode: z.enum(["personal", "demo"]),
     lastBackup: z.iso.datetime().nullable(),
     created: z.iso.datetime(),
@@ -27,6 +30,16 @@ const schema = z
   })
   .superRefine((data, ctx) => {
     const ids = new Set(data.exercises.map((e) => e.id));
+    const sessions = data.active
+      ? [data.active, ...data.history]
+      : data.history;
+    if (
+      data.active?.ended != null ||
+      data.history.some((s) => s.ended === null) ||
+      new Set(sessions.map((s) => s.id)).size !== sessions.length ||
+      sessions.some((s) => s.blocks.some((b) => !ids.has(b.id)))
+    )
+      ctx.addIssue({ code: "custom", message: "Invalid sessions" });
     const broken = data.routines.some(
       (r) =>
         new Set(r.items).size !== r.items.length ||
@@ -91,7 +104,9 @@ export function starter(mode: Mode): Journal {
   if (mode === "demo") plan("Demo · Full Body", [11, 6, 1, 16, 23]);
   return {
     app: "MyGym Tracker",
-    version: 1,
+    version: 2,
+    active: null,
+    history: [],
     created: new Date().toISOString(),
     lastBackup: null,
     mode,
@@ -101,6 +116,15 @@ export function starter(mode: Mode): Journal {
 }
 
 export function validate(input: unknown, mode: Mode) {
+  if (
+    input &&
+    typeof input === "object" &&
+    "version" in input &&
+    input.version === 1 &&
+    !("active" in input) &&
+    !("history" in input)
+  )
+    input = { ...input, version: 2, active: null, history: [] };
   const result = schema.safeParse(input);
   if (!result.success) throw Error("Invalid or unsupported MyGym backup.");
   if (result.data.mode !== mode)
@@ -110,25 +134,87 @@ export function validate(input: unknown, mode: Mode) {
 
 export class Store {
   private db: Dexie;
-  private library: Table<Journal, string>;
+  private library: Table<Omit<Journal, "active">, string>;
+  private drafts: Table<Session, string>;
   constructor(readonly mode: Mode) {
-    this.db = new Dexie("mygym-" + mode);
+    this.db = new Dexie("mygym-" + mode, {
+      chromeTransactionDurability: "strict",
+    });
     this.db.version(1).stores({ library: "" });
+    this.db
+      .version(2)
+      .stores({ drafts: "" })
+      .upgrade(async (tx) => {
+        await tx
+          .table("library")
+          .update("journal", { version: 2, history: [] });
+      });
+    this.drafts = this.db.table("drafts");
     this.library = this.db.table("library");
-    this.db.on("populate", () => this.library.add(starter(mode), "journal"));
+    this.db.on("populate", () => {
+      const { active, ...base } = starter(mode);
+      return this.library.add(base, "journal");
+    });
   }
   async read() {
-    return validate(await this.library.get("journal"), this.mode);
+    return this.db.transaction("r", this.library, this.drafts, async () => {
+      const base = await this.library.get("journal");
+      return validate(
+        { ...base, active: (await this.drafts.get("current")) ?? null },
+        this.mode,
+      );
+    });
   }
   async save(previous: Journal, next: unknown) {
     const valid = validate(next, this.mode);
-    await this.db.transaction("rw", this.library, async () => {
+    await this.db.transaction("rw", this.library, this.drafts, async () => {
       if (JSON.stringify(await this.read()) !== JSON.stringify(previous))
         throw Error(
           "Data changed in another window. Reopen this screen and try again.",
         );
-      await this.library.put(valid, "journal");
+      const { active, ...base } = valid;
+      await this.library.put(base, "journal");
+      if (active) await this.drafts.put(active, "current");
+      else await this.drafts.delete("current");
     });
+  }
+  async writeDraft(expected: string, next: Session) {
+    const valid = session.parse(next);
+    await this.db.transaction("rw", this.drafts, async () => {
+      const current = await this.drafts.get("current");
+      if (
+        current?.revision !== expected ||
+        current.id !== valid.id ||
+        valid.ended !== null
+      )
+        throw Error(
+          "Workout changed in another tab. Reload to see the saved version.",
+        );
+      await this.drafts.put(valid, "current");
+    });
+  }
+  private get cacheKey() {
+    return "mygym-pending-" + this.mode;
+  }
+  // Keep a small synchronous copy until IndexedDB acknowledges the latest edit.
+  cache(next: Session, revisions: string[]) {
+    localStorage.setItem(this.cacheKey, JSON.stringify({ next, revisions }));
+  }
+  clearCache(revision: string) {
+    const pending = localStorage.getItem(this.cacheKey);
+    if (pending && JSON.parse(pending).next.revision === revision)
+      localStorage.removeItem(this.cacheKey);
+  }
+  async recover() {
+    const raw = localStorage.getItem(this.cacheKey);
+    if (!raw) return;
+    const { next, revisions } = z
+      .object({ next: session, revisions: z.array(id) })
+      .parse(JSON.parse(raw));
+    const j = await this.read();
+    if (j.active?.id === next.id && revisions.includes(j.active.revision))
+      await this.writeDraft(j.active.revision, next);
+    this.clearCache(next.revision);
   }
   backup(current: Journal) {
     return validate(
