@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import {
   ArrowLeft,
   ArrowUp,
@@ -37,7 +37,7 @@ export function Workout({
   async function begin(r?: Routine) {
     setBusy(true);
     try {
-      await store.save(data, { ...data, active: start(data, r) });
+      await store.beginWorkout(start(data, r));
     } catch (e) {
       report(String(e));
       setBusy(false);
@@ -187,6 +187,13 @@ function Logger({
   const queue = useRef(Promise.resolve());
   const latest = useRef(initial);
   const failed = useRef(false);
+  const previousSets = useMemo(() => {
+    const index = new Map<string, ReturnType<typeof lastSets>>();
+    for (const exercise of data.exercises) {
+      index.set(exercise.id + exercise.kind, lastSets(data.history, exercise));
+    }
+    return index;
+  }, [data.history, data.exercises]);
 
   function edit(action: (draft: Session) => void) {
     const previous = latest.current;
@@ -195,11 +202,15 @@ function Logger({
     next.revision = crypto.randomUUID();
     latest.current = next;
     render(next);
-    pending.current.push(previous.revision);
+    if (!failed.current) pending.current.push(previous.revision);
     try {
       store.cache(next, pending.current);
     } catch {
       report("Recovery copy unavailable. Wait for Saved before leaving.");
+    }
+    if (failed.current) {
+      update("Unsaved");
+      return;
     }
     update("Saving…");
     queue.current = queue.current
@@ -217,6 +228,25 @@ function Logger({
         update("Unsaved");
         report(String(e));
       });
+  }
+
+  async function retry() {
+    lock(true);
+    try {
+      await queue.current;
+      const next = latest.current;
+      await store.writeDraft(pending.current[0], next);
+      pending.current = [];
+      failed.current = false;
+      store.clearCache(next.revision);
+      report("");
+      update("Saved");
+    } catch (e) {
+      update("Unsaved");
+      report(String(e));
+    } finally {
+      lock(false);
+    }
   }
 
   async function exit(action: "back" | "finish" | "discard") {
@@ -241,17 +271,11 @@ function Logger({
         back();
         return;
       }
-      const current = await store.read();
-      if (current.active?.revision !== latest.current.revision)
-        throw Error("Session changed elsewhere. Reload before continuing.");
-      const done = { ...latest.current, ended: Date.now(), timer: resetTimer };
-      await store.save(current, {
-        ...current,
-        active: null,
-        history:
-          action === "finish" ? [done, ...current.history] : current.history,
-      });
-      if (action === "finish") finish(done);
+      const done = await store.endWorkout(
+        latest.current.revision,
+        action === "discard",
+      );
+      if (done) finish(done);
       else back();
     } catch (e) {
       report(String(e));
@@ -288,6 +312,25 @@ function Logger({
       {error && (
         <section role="alert">
           {error}
+          {status === "Unsaved" && (
+            <>
+              <button onClick={retry}>Retry save</button>
+              <button
+                onClick={() => {
+                  if (
+                    confirm(
+                      "Reload the saved workout? Export your unsaved edits first.",
+                    )
+                  ) {
+                    store.clearCache(latest.current.revision);
+                    location.reload();
+                  }
+                }}
+              >
+                Reload saved workout
+              </button>
+            </>
+          )}
           <button
             onClick={() => {
               const a = document.createElement("a");
@@ -364,7 +407,9 @@ function Logger({
             {hint && <p>{hint}</p>}
             <SetRows
               block={b}
-              previous={lastSets(data.history, b)}
+              previous={
+                previousSets.get(b.id + b.kind) ?? lastSets(data.history, b)
+              }
               change={(fn) => edit((d) => fn(d.blocks[i]))}
             />
             <textarea

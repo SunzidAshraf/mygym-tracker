@@ -2,7 +2,61 @@ import "fake-indexeddb/auto";
 import { test, expect, afterEach, vi } from "vitest";
 import Dexie from "dexie";
 import { Store, validate, starter } from "./data";
-import { start, csv, newBlock, validEntry } from "./session";
+import { start, csv, newBlock, validEntry, lastSets } from "./session";
+
+test("prefill follows the newest completed set even when a backup is reordered", () => {
+  const j = starter("personal");
+  const sessions = [40, 60, 80].map((kg, i) => {
+    const s = start(j, j.routines[0]);
+    s.started = s.ended = 100 + i;
+    Object.assign(s.blocks[0].sets[0], {
+      first: String(kg),
+      second: "8",
+      completed: i !== 2,
+    });
+    return s;
+  });
+  const restored = validate({ ...j, history: sessions }, "personal");
+  const exercise = restored.history[0].blocks[0];
+  expect(lastSets(restored.history, exercise)[0].first).toBe("60");
+  expect(lastSets([...restored.history].reverse(), exercise)[0].first).toBe(
+    "60",
+  );
+});
+
+test("unrepresentable session and timer dates are rejected before replacing any data", async () => {
+  const j = await personal.read();
+  const s = start(j);
+  const invalid = 8800000000000000;
+  for (const changes of [
+    { history: [{ ...s, ended: invalid }] },
+    { active: { ...s, started: invalid } },
+    { active: { ...s, timer: { left: 90000, deadline: invalid } } },
+  ]) {
+    await expect(personal.save(j, { ...j, ...changes })).rejects.toThrow();
+    expect(await personal.read()).toEqual(j);
+  }
+});
+
+test("competing starts and stale finishes leave the saved session intact", async () => {
+  const j = await personal.read();
+  const s = start(j, j.routines[0]);
+  await personal.beginWorkout(s);
+  await expect(personal.beginWorkout(start(j))).rejects.toThrow();
+  const next = { ...s, revision: crypto.randomUUID() };
+  await personal.writeDraft(s.revision, next);
+  await expect(personal.endWorkout(s.revision, false)).rejects.toThrow();
+  await expect(personal.endWorkout(s.revision, true)).rejects.toThrow();
+  expect(await personal.readDraft()).toEqual(next);
+  const active = await personal.read();
+  await personal.save(active, { ...active, weights: { "2026-01-01": 60 } });
+  const done = await personal.endWorkout(next.revision, false);
+  const after = await personal.read();
+  expect(after.active).toBeNull();
+  expect(after.history).toEqual([done]);
+  expect(after.weights).toEqual({ "2026-01-01": 60 });
+  await expect(personal.endWorkout(next.revision, false)).rejects.toThrow();
+});
 
 test("upgrade a phase one database and a phase one export", async () => {
   const { active, history, calendar, weights, ...base } = starter("personal");

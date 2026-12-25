@@ -63,11 +63,15 @@ export function SetRows({ block: b, previous, change }: Props) {
                   )
                 )
                   patch({ [key]: value });
-                else
+                else {
+                  patch({ completed: false });
                   warn(
-                    "Enter " +
+                    "Set " +
+                      (i + 1) +
+                      " unchecked. Previous value kept. Enter " +
                       (integer ? "whole reps." : "up to three decimal places."),
                   );
+                }
               }}
             />
           );

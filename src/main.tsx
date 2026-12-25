@@ -139,17 +139,25 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
   useEffect(() => () => store.close(), [store]);
   const [screen, go] = useState<"init" | "library" | Tab>("init");
   const [problem, fail] = useState("");
+  const [copy, retain] = useState<{ key: string; raw: string }>();
   useEffect(() => {
     store
       .recover()
-      .then(() => store.read())
-      .then((j) => go(j.active ? "workout" : "home"))
+      .then((pending) => {
+        retain(pending ?? store.isolatedCopy());
+        return store.readDraft();
+      })
+      .then((active) => go(active ? "workout" : "home"))
       .catch((e) => fail(String(e)));
   }, [store]);
-  const data = useLiveQuery(
-    () =>
-      screen === "init" ? undefined : store.read().catch((e) => String(e)),
-    [store, screen],
+  const ready = screen !== "init";
+  const base = useLiveQuery(
+    () => (ready ? store.readLibrary().catch(String) : undefined),
+    [store, ready],
+  );
+  const active = useLiveQuery(
+    () => (ready ? store.readDraft().catch(String) : undefined),
+    [store, ready],
   );
   const [settings, show] = useState(false);
   const [editingHistory, guard] = useState(false);
@@ -160,10 +168,11 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
   const [archived, filter] = useState(false);
   const [query, search] = useState("");
   const [draft, edit] = useState<{ base: Journal; item: Exercise | Routine }>();
-  if (typeof data === "string")
+  if (typeof base === "string" || typeof active === "string")
     return (
       <main>
-        Unable to load library. {data}
+        Unable to load journal.{" "}
+        {typeof base === "string" ? base : active?.toString()}
         <button onClick={leave}>Switch mode</button>
       </main>
     );
@@ -174,7 +183,8 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
         <button onClick={leave}>Switch mode</button>
       </main>
     );
-  if (!data) return <main>Opening journal…</main>;
+  if (!base || active === undefined) return <main>Opening journal…</main>;
+  const data: Journal = { ...base, active };
   const rows = (routine ? data.routines : data.exercises).filter(
     (x) =>
       x.archived === archived &&
@@ -199,6 +209,40 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
     !(screen === "workout" && data.active);
   return (
     <main className={showNav ? "withNav" : ""}>
+      {copy && (
+        <section className="panel" role="alert">
+          <h3>Recovery copy needs review</h3>
+          <p>
+            The temporary edit could not be applied. Your last saved journal is
+            open. Download the separate copy before dismissing it.
+          </p>
+          <button
+            onClick={() => {
+              const a = document.createElement("a");
+              a.href = URL.createObjectURL(
+                new Blob([copy.raw], { type: "text/plain" }),
+              );
+              a.download = "mygym-" + mode + "-pending.txt";
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+            }}
+          >
+            Download pending edit
+          </button>
+          <button
+            onClick={() => {
+              if (
+                confirm(
+                  "Discard only this recovery copy? Your saved journal will stay intact.",
+                )
+              )
+                retain(store.dismissCopy(copy));
+            }}
+          >
+            Discard pending edit
+          </button>
+        </section>
+      )}
       {mode === "demo" && (
         <aside>
           Demo mode · Sample data{" "}
@@ -425,13 +469,21 @@ function Preferences({
       {data.history.length > 0 && (
         <button
           onClick={() => {
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(
-              new Blob([csv(data.history)], { type: "text/csv;charset=utf-8" }),
-            );
-            a.download = "mygym-" + data.mode + "-sets.csv";
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+            try {
+              const a = document.createElement("a");
+              a.href = URL.createObjectURL(
+                new Blob([csv(data.history)], {
+                  type: "text/csv;charset=utf-8",
+                }),
+              );
+              a.download = "mygym-" + data.mode + "-sets.csv";
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+            } catch {
+              status(
+                "CSV export failed. Export JSON to keep a copy of the journal.",
+              );
+            }
           }}
         >
           <Download />

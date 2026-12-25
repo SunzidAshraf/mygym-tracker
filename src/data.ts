@@ -1,6 +1,6 @@
 import Dexie, { type Table } from "dexie";
 import { z } from "zod";
-import { session, type Session } from "./session";
+import { session, resetTimer, type Session } from "./session";
 import { calendar } from "./calendar";
 import { seedDemo } from "./dashboard";
 
@@ -163,6 +163,7 @@ export function validate(input: unknown, mode: Mode) {
 }
 
 export class Store {
+  private protectedRaw?: string;
   private db: Dexie;
   private library: Table<Omit<Journal, "active">, string>;
   private drafts: Table<Session, string>;
@@ -212,6 +213,66 @@ export class Store {
       );
     });
   }
+  // Separate subscriptions keep keystrokes from reloading the full history.
+  async readLibrary() {
+    const base = await this.library.get("journal");
+    return validate({ ...base, active: null }, this.mode);
+  }
+  async readDraft() {
+    const draft = await this.drafts.get("current");
+    return draft ? session.parse(draft) : null;
+  }
+  async beginWorkout(next: Session) {
+    const draft = session.parse(next);
+    if (draft.ended !== null) throw Error("Expected an unfinished session.");
+    await this.db.transaction("rw", this.library, this.drafts, async () => {
+      const base = await this.library.get("journal");
+      if (
+        !base ||
+        base.history.some((s) => s.id === draft.id) ||
+        draft.blocks.some(
+          (b) =>
+            !base.exercises.some(
+              (e) => e.id === b.id && !e.archived && e.kind === b.kind,
+            ),
+        )
+      )
+        throw Error("The library changed. Reopen Workout and try again.");
+      // add fails if another tab has already started a workout.
+      await this.drafts.add(draft, "current");
+    });
+  }
+  async endWorkout(revision: string, discard: boolean) {
+    return this.db.transaction("rw", this.library, this.drafts, async () => {
+      const current = await this.readDraft();
+      if (!current || current.revision !== revision)
+        throw Error(
+          "Workout changed in another tab. Reload before continuing.",
+        );
+      let done: Session | null = null;
+      if (!discard) {
+        done = session.parse({
+          ...current,
+          ended: Date.now(),
+          timer: resetTimer,
+        });
+        // Append to the latest library in the same transaction as draft removal.
+        const base = await this.library.get("journal");
+        if (
+          !base ||
+          base.history.some((s) => s.id === current.id) ||
+          current.blocks.some((b) => !base.exercises.some((e) => e.id === b.id))
+        )
+          throw Error(
+            "The journal changed. Export a recovery copy before continuing.",
+          );
+        base.history.unshift(done);
+        await this.library.put(base, "journal");
+      }
+      await this.drafts.delete("current");
+      return done;
+    });
+  }
   async save(previous: Journal, next: unknown) {
     const valid = validate(next, this.mode);
     await this.db.transaction("rw", this.library, this.drafts, async () => {
@@ -243,25 +304,69 @@ export class Store {
   private get cacheKey() {
     return "mygym-pending-" + this.mode;
   }
+  isolatedCopy() {
+    const key = Object.keys(localStorage).find((k) =>
+      k.startsWith(this.cacheKey + "-isolated-"),
+    );
+    if (key) return { key, raw: localStorage.getItem(key)! };
+  }
+  dismissCopy(copy: { key: string; raw: string }) {
+    if (localStorage.getItem(copy.key) === copy.raw)
+      localStorage.removeItem(copy.key);
+    if (copy.key === this.cacheKey) this.protectedRaw = undefined;
+    return this.isolatedCopy();
+  }
   // Keep a small synchronous copy until IndexedDB acknowledges the latest edit.
   cache(next: Session, revisions: string[]) {
+    if (this.protectedRaw !== undefined)
+      throw Error("Export the pending edit before reusing storage.");
     localStorage.setItem(this.cacheKey, JSON.stringify({ next, revisions }));
   }
   clearCache(revision: string) {
+    if (this.protectedRaw !== undefined) return;
     const pending = localStorage.getItem(this.cacheKey);
-    if (pending && JSON.parse(pending).next.revision === revision)
+    if (!pending) return;
+    let saved;
+    try {
+      saved = JSON.parse(pending);
+    } catch {
+      return;
+    }
+    if (saved?.next?.revision === revision)
       localStorage.removeItem(this.cacheKey);
   }
   async recover() {
     const raw = localStorage.getItem(this.cacheKey);
-    if (!raw) return;
-    const { next, revisions } = z
-      .object({ next: session, revisions: z.array(id) })
-      .parse(JSON.parse(raw));
-    const j = await this.read();
-    if (j.active?.id === next.id && revisions.includes(j.active.revision))
-      await this.writeDraft(j.active.revision, next);
-    this.clearCache(next.revision);
+    if (raw === null) return;
+    try {
+      const { next, revisions } = z
+        .object({ next: session, revisions: z.array(id) })
+        .parse(JSON.parse(raw));
+      const j = await this.read();
+      if (j.active?.revision !== next.revision) {
+        if (
+          j.active?.id !== next.id ||
+          !revisions.includes(j.active.revision) ||
+          next.blocks.some((b) => !j.exercises.some((e) => e.id === b.id))
+        )
+          throw Error("Unmatched draft");
+        await this.writeDraft(j.active.revision, next);
+      }
+      if (localStorage.getItem(this.cacheKey) === raw)
+        localStorage.removeItem(this.cacheKey);
+    } catch {
+      // Keep a separate copy before allowing new edits to reuse the pending key.
+      const key = this.cacheKey + "-isolated-" + crypto.randomUUID();
+      try {
+        localStorage.setItem(key, raw);
+        if (localStorage.getItem(this.cacheKey) === raw)
+          localStorage.removeItem(this.cacheKey);
+        return { key, raw };
+      } catch {
+        this.protectedRaw = raw;
+        return { key: this.cacheKey, raw };
+      }
+    }
   }
   backup(current: Journal) {
     return validate(

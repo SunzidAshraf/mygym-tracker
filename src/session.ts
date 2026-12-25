@@ -20,15 +20,20 @@ const block = z.strictObject({
   sets: z.array(entry),
 });
 export type Block = z.infer<typeof block>;
+// Match the four-digit calendar dates used by the schedule and date inputs.
+const timestamp = z
+  .int()
+  .min(0)
+  .max(Date.UTC(9999, 11, 31, 23, 59, 59, 999));
 export const session = z
   .strictObject({
     id: z.uuid(),
     revision: z.uuid(),
     name: z.string().min(1).max(80),
-    started: z.int().nonnegative(),
-    ended: z.int().nonnegative().nullable(),
+    started: timestamp,
+    ended: timestamp.nullable(),
     timer: z.strictObject({
-      deadline: z.int().nonnegative().nullable(),
+      deadline: timestamp.nullable(),
       left: z.int().min(0).max(90000),
     }),
     blocks: z.array(block),
@@ -60,14 +65,20 @@ export function lastSets(
   history: Session[],
   exercise: Pick<Block, "id" | "kind">,
 ) {
+  let newest = -1;
+  let previous: Entry[] = [];
   for (const s of history) {
+    if (s.ended === null || s.started <= newest) continue;
     const match = s.blocks.find(
       (b) => b.id === exercise.id && b.kind === exercise.kind,
     );
     const logged = match?.sets.filter((x) => x.completed);
-    if (logged?.length) return logged;
+    if (logged?.length) {
+      newest = s.started;
+      previous = logged;
+    }
   }
-  return [];
+  return previous;
 }
 export function newSet(last?: Entry): Entry {
   return {
