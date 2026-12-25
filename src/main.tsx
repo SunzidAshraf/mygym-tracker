@@ -1,0 +1,360 @@
+import { useState, useEffect } from "react";
+import { createRoot } from "react-dom/client";
+import { useLiveQuery } from "dexie-react-hooks";
+import {
+  ArrowRight,
+  ArrowLeft,
+  ShieldCheck,
+  FlaskConical,
+  Settings,
+  Plus,
+  ChevronRight,
+  Dumbbell,
+  Layers,
+  Archive,
+  Search,
+  Download,
+  Upload,
+  Smartphone,
+} from "lucide-react";
+import {
+  Store,
+  validate,
+  type Journal,
+  type Mode,
+  type Routine,
+  type Exercise,
+} from "./data";
+import { Editor } from "./Editor";
+import "./style.css";
+
+type InstallEvent = Event & { prompt: () => Promise<void> };
+let install: InstallEvent | undefined;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  install = e as InstallEvent;
+});
+window.addEventListener("appinstalled", () => (install = undefined));
+
+function App() {
+  const [mode, set] = useState<Mode | null>(() =>
+    localStorage.mode === "personal" || localStorage.mode === "demo"
+      ? localStorage.mode
+      : null,
+  );
+  function choose(m: Mode | null) {
+    if (m) {
+      localStorage.mode = m;
+      navigator.storage?.persist?.().catch(() => {});
+    } else localStorage.removeItem("mode");
+    set(m);
+  }
+  if (mode)
+    return <Library key={mode} mode={mode} leave={() => choose(null)} />;
+  return (
+    <main className="welcome">
+      <section className="hero">
+        <strong>
+          <img width="44" src="./icon-192.png" alt="" />
+          MyGym <i>Tracker</i>
+        </strong>
+        <img className="bell" src="./bell.svg" alt="" />
+      </section>
+      <section className="intro">
+        <small>WELCOME TO MYGYM</small>
+        <h1>
+          Your gym.
+          <br />
+          Your <i>journal.</i>
+        </h1>
+        <p>
+          Keep your routines and training notes together, even when you’re
+          offline.
+        </p>
+        <button className="primary" onClick={() => choose("personal")}>
+          Open my journal <ArrowRight />
+        </button>
+        <button onClick={() => choose("demo")}>
+          <FlaskConical />
+          Explore demo
+        </button>
+        <footer>
+          <ShieldCheck size={18} />
+          Stored on this device · No account required
+        </footer>
+      </section>
+    </main>
+  );
+}
+
+function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
+  const [store] = useState(() => new Store(mode));
+  useEffect(() => () => store.close(), [store]);
+  const data = useLiveQuery(
+    () => store.read().catch((e) => String(e)),
+    [store],
+  );
+  const [settings, show] = useState(false);
+  const [routine, tab] = useState(true);
+  const [archived, filter] = useState(false);
+  const [query, search] = useState("");
+  const [draft, edit] = useState<{ base: Journal; item: Exercise | Routine }>();
+  if (typeof data === "string")
+    return (
+      <main>
+        Unable to load library. {data}
+        <button onClick={leave}>Switch mode</button>
+      </main>
+    );
+  if (!data) return <main>Opening journal…</main>;
+  const rows = (routine ? data.routines : data.exercises).filter(
+    (x) =>
+      x.archived === archived &&
+      (x.name + " " + ("group" in x ? x.group : ""))
+        .toLowerCase()
+        .includes(query.toLowerCase()),
+  );
+  function add() {
+    const base = { name: "", archived: false, id: crypto.randomUUID() };
+    edit({
+      base: data as Journal,
+      item: routine
+        ? { ...base, items: [] }
+        : { ...base, group: "", notes: "", kind: "Weighted" },
+    });
+  }
+  const label = routine ? "routine" : "exercise";
+  return (
+    <main>
+      {mode === "demo" && <aside>Demo mode · Sample library</aside>}
+      {draft ? (
+        <Editor {...draft} store={store} done={() => edit(undefined)} />
+      ) : settings ? (
+        <Preferences
+          data={data}
+          store={store}
+          leave={leave}
+          back={() => show(false)}
+        />
+      ) : (
+        <>
+          <header>
+            <div>
+              <small>MYGYM TRACKER</small>
+              <h2>Library</h2>
+            </div>
+            <button aria-label="Settings" onClick={() => show(true)}>
+              <Settings />
+            </button>
+          </header>
+          <nav>
+            {["Routines", "Exercises"].map((name, i) => (
+              <button
+                key={name}
+                className={routine === (i === 0) ? "active" : ""}
+                onClick={() => {
+                  tab(i === 0);
+                  filter(false);
+                  search("");
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </nav>
+          <header>
+            <label className="search">
+              <Search />
+              <input
+                type="search"
+                aria-label="Search"
+                placeholder={"Search " + label + "s"}
+                value={query}
+                onChange={(e) => search(e.target.value)}
+              />
+            </label>
+            <button
+              aria-label="Archived"
+              aria-pressed={archived}
+              onClick={() => {
+                filter(!archived);
+                search("");
+              }}
+            >
+              <Archive />
+            </button>
+          </header>
+          {archived && <h3>Archived</h3>}
+          {rows.map((x) => {
+            const names =
+              "items" in x
+                ? x.items
+                    .map((id) => data.exercises.find((e) => e.id === id)!)
+                    .filter((e) => !e.archived)
+                    .map((e) => e.name)
+                : [];
+            return (
+              <button
+                className="row"
+                key={x.id}
+                onClick={() => edit({ base: data, item: x })}
+              >
+                <b>{routine ? <Layers /> : <Dumbbell />}</b>
+                <span>
+                  {x.name}
+                  <em>
+                    {"group" in x
+                      ? x.group + " · " + x.kind
+                      : names.length +
+                        " exercises · " +
+                        (names.join(", ") || "Add exercises")}
+                  </em>
+                </span>
+                <ChevronRight />
+              </button>
+            );
+          })}
+          {!rows.length && (
+            <p>
+              {query
+                ? "No matches. Try another search."
+                : archived
+                  ? "Nothing archived yet."
+                  : "Add your first " + label + "."}
+            </p>
+          )}
+          <div className="dock">
+            <button className="primary" onClick={add}>
+              <Plus />
+              New {label}
+            </button>
+          </div>
+        </>
+      )}
+    </main>
+  );
+}
+
+function Preferences({
+  data,
+  store,
+  leave,
+  back,
+}: {
+  data: Journal;
+  store: Store;
+  leave: () => void;
+  back: () => void;
+}) {
+  const [message, status] = useState("");
+  const [persist, set] = useState(false);
+  useEffect(() => {
+    navigator.storage
+      ?.persisted?.()
+      .then(set)
+      .catch(() => {});
+  }, []);
+  async function backup() {
+    try {
+      const snapshot = store.backup(data);
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(
+        new Blob([JSON.stringify(snapshot, null, 2)], {
+          type: "application/json",
+        }),
+      );
+      a.download = "mygym-" + data.mode + "-" + Date.now() + ".json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      if (confirm("Check Downloads. Did the JSON file save successfully?")) {
+        await store.save(data, snapshot);
+        status("Backup date saved.");
+      }
+    } catch (e) {
+      status(String(e));
+    }
+  }
+  async function restore(file: File) {
+    try {
+      const next = validate(JSON.parse(await file.text()), data.mode);
+      if (
+        !confirm(
+          "Replace the entire " +
+            data.mode +
+            " library with " +
+            next.exercises.length +
+            " exercises and " +
+            next.routines.length +
+            " routines? This cannot be undone.",
+        )
+      )
+        return;
+      await store.save(data, next);
+      status("Library restored.");
+    } catch (e) {
+      status(String(e));
+    }
+  }
+  return (
+    <>
+      <header>
+        <button aria-label="Back" onClick={back}>
+          <ArrowLeft />
+        </button>
+        <h2>Settings</h2>
+      </header>
+      <h3>Local backup</h3>
+      <p>
+        Last backup ·{" "}
+        {data.lastBackup ? new Date(data.lastBackup).toLocaleString() : "Never"}
+      </p>
+      <p>
+        Keep a copy outside your browser. Clearing site data removes both
+        journals.
+      </p>
+      <button className="primary" onClick={backup}>
+        <Download />
+        Export JSON
+      </button>
+      <label className="file">
+        <Upload />
+        Restore JSON
+        <input
+          type="file"
+          accept=".json"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f) restore(f);
+          }}
+        />
+      </label>
+      <p role="status">{message}</p>
+      <h3>Device storage</h3>
+      <p>
+        {persist
+          ? "Persistent storage granted."
+          : "Browser may remove local data under storage pressure."}
+      </p>
+      {!matchMedia("(display-mode: standalone)").matches && (
+        <button
+          onClick={async () => {
+            if (install) {
+              await install.prompt();
+              install = undefined;
+            } else
+              alert(
+                "In Android Chrome, open the browser menu and choose Add to Home screen. If unavailable, check whether MyGym is already installed.",
+              );
+          }}
+        >
+          <Smartphone />
+          Add to Home screen
+        </button>
+      )}
+      <button onClick={leave}>Switch mode</button>
+    </>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(<App />);

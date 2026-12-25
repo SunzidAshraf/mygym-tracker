@@ -1,0 +1,13 @@
+node_modules/
+dist/
+playwright-report/
+test-results/
+.env*
+*.csv
+*.json
+!package.json
+!package-lock.json
+!tsconfig.json
+*.log
+backups/
+*.zip
