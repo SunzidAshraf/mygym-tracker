@@ -8,11 +8,12 @@ import {
   describe,
 } from "./session";
 type Props = {
+  weightStep: number;
   block: Block;
   previous: Entry[];
   change: (fn: (b: Block) => void) => void;
 };
-export function SetRows({ block: b, previous, change }: Props) {
+export function SetRows({ block: b, previous, change, weightStep }: Props) {
   const [open, select] = useState("");
   const [error, warn] = useState("");
   const cardio = b.kind === "Cardio";
@@ -118,13 +119,19 @@ export function SetRows({ block: b, previous, change }: Props) {
               <div className="setTools">
                 {!body && !cardio && (
                   <article>
-                    <button onClick={() => step(-2.5)}>
+                    <button
+                      aria-label={"Decrease by " + weightStep + " kg"}
+                      onClick={() => step(-weightStep)}
+                    >
                       <Minus />
-                      2.5 kg
+                      {weightStep} kg
                     </button>
-                    <button onClick={() => step(2.5)}>
+                    <button
+                      aria-label={"Increase by " + weightStep + " kg"}
+                      onClick={() => step(weightStep)}
+                    >
                       <Plus />
-                      2.5 kg
+                      {weightStep} kg
                     </button>
                   </article>
                 )}

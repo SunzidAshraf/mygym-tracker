@@ -128,6 +128,20 @@
 .logger [role="alert"] {
   color: #ffb89e;
 }
+.workProgress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  color: #d2d7db;
+  margin-bottom: 6px;
+}
+.workProgress progress {
+  accent-color: var(--lime);
+  flex: 1;
+  min-width: 0;
+  height: 8px;
+}
 .logger .dock {
   z-index: 1;
 }

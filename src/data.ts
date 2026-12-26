@@ -5,6 +5,8 @@ import { calendar } from "./calendar";
 import { seedDemo } from "./dashboard";
 
 export type Mode = "personal" | "demo";
+export const weightSteps = [0.25, 0.5, 1, 1.25, 2, 2.5, 5, 10];
+const defaultStep = 2.5;
 export const kinds = ["Weighted", "Bodyweight", "Cardio", "Assisted"] as const;
 const name = z.string().trim().min(1).max(80);
 const id = z.uuid();
@@ -21,7 +23,8 @@ export type Routine = z.infer<typeof routine>;
 const schema = z
   .strictObject({
     app: z.literal("MyGym Tracker"),
-    version: z.literal(4),
+    version: z.literal(5),
+    weightStep: z.number().refine((n) => weightSteps.includes(n)),
     weights: z.record(z.iso.date(), z.number().positive().finite()),
     calendar,
     active: session.nullable(),
@@ -114,7 +117,8 @@ export function starter(mode: Mode): Journal {
   if (mode === "demo") plan("Demo · Full Body", [11, 6, 1, 16, 23]);
   const journal: Journal = {
     app: "MyGym Tracker",
-    version: 4,
+    version: 5,
+    weightStep: defaultStep,
     weights: {},
     calendar: { rules: [], overrides: {} },
     active: null,
@@ -155,6 +159,14 @@ export function validate(input: unknown, mode: Mode) {
     !("weights" in input)
   )
     input = { ...input, version: 4, weights: {} };
+  if (
+    input &&
+    typeof input === "object" &&
+    "version" in input &&
+    input.version === 4 &&
+    !("weightStep" in input)
+  )
+    input = { ...input, version: 5, weightStep: defaultStep };
   const result = schema.safeParse(input);
   if (!result.success) throw Error("Invalid or unsupported MyGym backup.");
   if (result.data.mode !== mode)
@@ -196,6 +208,14 @@ export class Store {
         await tx
           .table("library")
           .update("journal", { version: 4, weights: {} });
+      });
+    this.db
+      .version(5)
+      .stores({ library: "" })
+      .upgrade(async (tx) => {
+        await tx
+          .table("library")
+          .update("journal", { version: 5, weightStep: defaultStep });
       });
     this.drafts = this.db.table("drafts");
     this.library = this.db.table("library");

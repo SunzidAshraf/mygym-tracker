@@ -148,9 +148,10 @@ export function Schedule({ data, store, back }: Props) {
               const date = offset(week, i);
               const plan = planned(c, date);
               const state = dayState(data, date, today);
-              const archived =
-                plan &&
-                data.routines.some((r) => r.id === plan.id && r.archived);
+              const routine =
+                date >= today
+                  ? data.routines.find((r) => r.id === plan?.id)
+                  : undefined;
               return (
                 <div key={date}>
                   <button
@@ -166,8 +167,8 @@ export function Schedule({ data, store, back }: Props) {
                       {day.slice(0, 3)} {date.slice(-2)}
                     </b>
                     <span>
-                      {plan?.name ?? "Rest day"}
-                      {archived ? " (archived)" : ""}
+                      {routine?.name ?? plan?.name ?? "Rest day"}
+                      {routine?.archived ? " (archived)" : ""}
                       <em>
                         {date === today && state !== "Today" ? "Today · " : ""}
                         {state}

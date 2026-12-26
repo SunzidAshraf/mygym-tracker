@@ -1,3 +1,4 @@
+import { OfflineStatus } from "./OfflineStatus";
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -19,6 +20,7 @@ import {
 } from "lucide-react";
 import {
   Store,
+  weightSteps,
   validate,
   type Journal,
   type Mode,
@@ -251,7 +253,7 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
       )}
       {screen === "home" && !settings && <InstallPrompt />}
       {screen === "home" && !settings ? (
-        <Home data={data} go={go} settings={() => show(true)} />
+        <Home store={store} data={data} go={go} settings={() => show(true)} />
       ) : screen === "progress" ? (
         <Progress data={data} store={store} />
       ) : screen === "schedule" ? (
@@ -404,7 +406,8 @@ function Preferences({
   }, []);
   async function backup() {
     try {
-      const snapshot = store.backup(data);
+      const current = await store.read();
+      const snapshot = store.backup(current);
       const a = document.createElement("a");
       a.href = URL.createObjectURL(
         new Blob([JSON.stringify(snapshot, null, 2)], {
@@ -415,7 +418,7 @@ function Preferences({
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
       if (confirm("Check Downloads. Did the JSON file save successfully?")) {
-        await store.save(data, snapshot);
+        await store.save(current, snapshot);
         status("Backup date saved.");
       }
     } catch (e) {
@@ -425,22 +428,38 @@ function Preferences({
   async function restore(file: File) {
     try {
       const next = validate(JSON.parse(await file.text()), data.mode);
+      const current = await store.read();
+      function describe(j: Journal) {
+        return [
+          j.history.length +
+            " finished workouts, " +
+            j.exercises.length +
+            " exercises, " +
+            j.routines.length +
+            " routines",
+          "Active workout: " + (j.active?.name ?? "None"),
+          "Weight entries: " +
+            Object.keys(j.weights).length +
+            " · Increment: " +
+            j.weightStep +
+            " kg",
+        ].join("\n");
+      }
       if (
         !confirm(
-          "Replace the entire " +
-            data.mode +
-            " journal, including the schedule, weight log and any active session, with " +
-            next.history.length +
-            " finished workouts, " +
-            next.exercises.length +
-            " exercises and " +
-            next.routines.length +
-            " routines? This cannot be undone.",
+          [
+            "Replace the entire " +
+              data.mode +
+              " journal, including the schedule?",
+            "Current journal\n" + describe(current),
+            "Backup file\n" + describe(next),
+            "This cannot be undone. Export your current journal first if you want to keep it.",
+          ].join("\n\n"),
         )
       )
         return;
-      await store.save(data, next);
-      status("Library restored.");
+      await store.save(current, next);
+      status("Journal restored.");
     } catch (e) {
       status(String(e));
     }
@@ -468,11 +487,12 @@ function Preferences({
       </button>
       {data.history.length > 0 && (
         <button
-          onClick={() => {
+          onClick={async () => {
             try {
+              const current = await store.read();
               const a = document.createElement("a");
               a.href = URL.createObjectURL(
-                new Blob([csv(data.history)], {
+                new Blob([csv(current.history)], {
                   type: "text/csv;charset=utf-8",
                 }),
               );
@@ -504,6 +524,34 @@ function Preferences({
         />
       </label>
       <p role="status">{message}</p>
+      <section className="panel">
+        <h3>Workout settings</h3>
+        <label>
+          Weight increment
+          <select
+            value={data.weightStep}
+            onChange={async (e) => {
+              try {
+                await store.save(data, {
+                  ...data,
+                  weightStep: Number(e.target.value),
+                });
+                status("Weight increment saved.");
+              } catch (e) {
+                status(String(e));
+              }
+            }}
+          >
+            {weightSteps.map((step) => (
+              <option key={step} value={step}>
+                {step} kg
+              </option>
+            ))}
+          </select>
+        </label>
+        <p>Changes the + and − buttons. Recorded weights stay the same.</p>
+      </section>
+      <OfflineStatus active={Boolean(data.active)} />
       <h3>Device storage</h3>
       <p>
         {persist

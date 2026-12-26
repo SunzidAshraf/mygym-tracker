@@ -193,6 +193,7 @@ export function History({ data, store, back, guard }: Props) {
                 {draft ? (
                   <>
                     <SetRows
+                      weightStep={data.weightStep}
                       block={b}
                       previous={old?.sets.filter((x) => x.completed) ?? []}
                       change={(fn) => change((s) => fn(s.blocks[i]))}

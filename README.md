@@ -24,7 +24,7 @@ A personal Android-friendly gym journal for training with one hand and unreliabl
 - Monday–Sunday template with dated versions and single-date moves. Launch the scheduled routine from Workout.
 - Filter history by local date, edit a session, compare with the immediately preceding session or delete with confirmation.
 
-- Start an empty workout or choose a routine. Tap a check to repeat a previous set. Tap the set number for warm-ups, drops, removal or 2.5 kg adjustments. The exercise menu supports reordering and superset links.
+- Start today's scheduled routine in one tap on Home. Use Workout to start an empty session or choose another routine. Tap a check to repeat a previous set. Tap the set number for warm-ups, drops, removal or weight adjustments. Settings lets you choose the increment from 0.25 to 10 kg, with 2.5 kg as the default. The progress bar counts completed work and drop sets, excluding warm-ups. The exercise menu supports reordering and superset links.
 - Weighted, assisted, bodyweight and cardio entries. The 90-second timer starts manually. Paused and running states survive a reload.
 - Active session recovery, a finish receipt with duration and individual sets, full JSON backups and a CSV of finished sessions with completion flags.
 
@@ -54,9 +54,15 @@ Open the printed localhost address. In another terminal run `npm run e2e` with C
 
 ## Architecture and decisions
 
-React renders the selected mode and library. Editor.tsx keeps a library draft until Save. The Store in src/data.ts is the only IndexedDB interface. Dexie schema v4 keeps the active workout separate from the library and finished sessions. A transaction checks the revision before writing. Zod validates imports and saved data, including older v1, v2 and v3 backups. A temporary localStorage copy covers the interval before IndexedDB confirms a workout edit.
+React renders the selected mode and library. Editor.tsx keeps a library draft until Save. The Store in src/data.ts is the only IndexedDB interface. Dexie schema v5 keeps the active workout separate from the library and finished sessions. A transaction checks the revision before writing. Zod validates imports and saved data, including backups from versions 1 through 4. A temporary localStorage copy covers the interval before IndexedDB confirms a workout edit.
 
 Vite builds relative asset URLs for a repository subpath. Workbox caches the app files. The browser stores journal data separately in IndexedDB. Future database changes need additive, tested migrations and backward-compatible backup readers.
+
+## Using the app offline
+
+Open the site online and check **Settings → Offline access ready** before leaving coverage. In Android Chrome, choose **Add to Home screen**. Use **Check for updates** while online. Finish any active session before applying a waiting update.
+
+Save a JSON backup outside the browser and check that the file downloaded before confirming. Restore validates the file and shows the current and incoming journal summaries. Confirming replaces the entire selected journal, including the schedule and active session. CSV is for analysis only.
 
 ## Deployment and privacy
 

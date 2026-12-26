@@ -38,6 +38,6 @@ test("personal data starts empty, samples are isolated, body log survives export
   expect(() =>
     validate({ ...j, weights: { "2026-02-31": -3 } }, "personal"),
   ).toThrow();
-  const { weights, ...old } = j;
+  const { weights, weightStep, ...old } = j;
   expect(validate({ ...old, version: 3 }, "personal").weights).toEqual({});
 });

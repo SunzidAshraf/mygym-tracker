@@ -28,8 +28,7 @@ test("schedule, override, move and start today", async ({ page: p }) => {
   await click("Next week");
   await expect(p.getByRole("button", { name: /Mon 28 Legs/ })).toBeVisible();
   await click("Back");
-  await click("Start workout");
-  await click("Start today · Shoulders");
+  await click("Start today’s routine");
   await expect(p.getByText("Overhead Press", { exact: true })).toBeVisible();
 });
 test("filter history, edit a set, compare and cancel then confirm deletion", async ({

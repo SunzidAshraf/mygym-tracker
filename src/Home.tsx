@@ -17,7 +17,8 @@ import {
 } from "lucide-react";
 import { activity, periodStart } from "./dashboard";
 import { dayState, localDate, offset, planned, days, dateOf } from "./calendar";
-import type { Journal } from "./data";
+import type { Journal, Store } from "./data";
+import { start } from "./session";
 
 export const tabs = [
   "home",
@@ -73,10 +74,12 @@ export function useToday() {
 }
 export function Home({
   data,
+  store,
   go,
   settings,
 }: {
   data: Journal;
+  store: Store;
   go: (page: Tab | "library") => void;
   settings: () => void;
 }) {
@@ -115,6 +118,23 @@ export function Home({
   const last = rows.at(-1);
   const completed = dayState(data, today, today) === "Completed";
   const routine = data.routines.find((r) => r.id === plan?.id && !r.archived);
+  const [starting, lock] = useState(false);
+  const [error, report] = useState("");
+  const quickStart = routine && !completed && !data.active;
+  async function launch() {
+    if (!quickStart) {
+      go("workout");
+      return;
+    }
+    lock(true);
+    try {
+      await store.beginWorkout(start(data, routine));
+      go("workout");
+    } catch (e) {
+      report(String(e));
+      lock(false);
+    }
+  }
   return (
     <>
       <header className="brand">
@@ -166,10 +186,15 @@ export function Home({
               : (routine?.name ??
                 (completed ? "Extra session" : "No routine planned")))}
         </p>
-        <button className="primary" onClick={() => go("workout")}>
-          {data.active ? "Resume workout" : "Start workout"}
+        <button className="primary" disabled={starting} onClick={launch}>
+          {data.active
+            ? "Resume workout"
+            : quickStart
+              ? "Start today’s routine"
+              : "Start workout"}
           <ArrowRight />
         </button>
+        {error && <p role="alert">{error}</p>}
       </section>
       <div className="panel">
         <div className="heading">

@@ -47,7 +47,7 @@ test("offline library, backup and separate demo", async ({ page, context }) => {
   await click("Settings");
   page.once("dialog", (dialog) => dialog.accept());
   await page.locator("input[type=file]").setInputFiles(path);
-  await page.getByText("Library restored.").waitFor();
+  await page.getByText("Journal restored.").waitFor();
   await click("Back");
   await page.getByText("Test A").waitFor();
   await click("Settings");

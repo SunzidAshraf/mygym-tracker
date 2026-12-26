@@ -44,19 +44,17 @@ export function Workout({
       setBusy(false);
     }
   }
-  if (summary)
+  if (summary) {
+    const count = summary.blocks.filter((b) =>
+      b.sets.some((x) => x.completed && x.type !== "Warm-up"),
+    ).length;
     return (
       <>
         <small>SESSION SAVED</small>
         <h2>{summary.name}</h2>
         <p>
-          {duration(summary.started, summary.ended!)} ·{" "}
-          {
-            summary.blocks.filter((b) =>
-              b.sets.some((x) => x.completed && x.type !== "Warm-up"),
-            ).length
-          }{" "}
-          exercises
+          {duration(summary.started, summary.ended!)} · {count}{" "}
+          {count === 1 ? "exercise" : "exercises"}
         </p>
         <SessionMetrics session={summary} history={data.history} />
         {summary.blocks.map((b) => (
@@ -77,6 +75,7 @@ export function Workout({
         </button>
       </>
     );
+  }
   if (data.active)
     return (
       <Logger
@@ -301,6 +300,10 @@ function Logger({
       });
     });
   }
+  const work = s.blocks
+    .flatMap((b) => b.sets)
+    .filter((x) => x.type !== "Warm-up");
+  const completed = work.filter((x) => x.completed).length;
   const available = data.exercises.filter(
     (e) => !e.archived && !s.blocks.some((b) => b.id === e.id),
   );
@@ -412,6 +415,7 @@ function Logger({
             </article>
             {hint && <p>{hint}</p>}
             <SetRows
+              weightStep={data.weightStep}
               block={b}
               previous={
                 previousSets.get(b.id + b.kind) ?? lastSets(data.history, b)
@@ -456,6 +460,18 @@ function Logger({
       </p>
       <button onClick={() => exit("discard")}>Discard workout</button>
       <div className="dock">
+        {work.length > 0 && (
+          <div className="workProgress">
+            <span>
+              {completed} / {work.length} work sets
+            </span>
+            <progress
+              aria-label="Work sets completed"
+              value={completed}
+              max={work.length}
+            />
+          </div>
+        )}
         <button
           disabled={!s.blocks.some((b) => b.sets.some((x) => x.completed))}
           className="primary"

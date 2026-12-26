@@ -58,6 +58,10 @@ The chart plots actual loads in set order. A lighter drop set can lower the line
 
 The optional weight log allows one entry per local date. Saving again asks before replacing it. Dexie v4 adds an empty weight log to old databases. Only new demo journals receive sample sessions.
 
+Version 5 adds the weight increment. A migration fills in 2.5 kg for existing journals and older backups, leaving every recorded set alone. The upgrade test creates a version 4 database with an active session, then opens it with the current Store and checks the entire journal.
+
+The backup reader fetches the journal and active workout together in one transaction. This avoids mixing two different moments in time. Restore compares the saved journal again before overwriting, so a change in another tab can stop a stale restore.
+
 Study the migration test in src/data.test.ts and the offline test in e2e/dashboard.spec.ts. The browser tests in e2e/metrics.spec.ts verify the summary, PR deletion and backup reminder through the interface.
 
 ## Recovery and performance fixes

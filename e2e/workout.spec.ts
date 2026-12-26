@@ -35,7 +35,7 @@ test("offline immediate close, finish, prefill and CSV", async ({
   await p.screenshot({ path: "docs/workout.png", fullPage: true });
   await button(p, "Add set").click();
   await button(p, "Set 2 options").click();
-  await button(p, "2.5 kg").last().click();
+  await button(p, "Increase by 2.5 kg").click();
   await expect(p.getByLabel("kg 2")).toHaveValue("42.5");
   await p.getByLabel("Set type").selectOption("Drop");
   await button(p, "Complete set 2").click();

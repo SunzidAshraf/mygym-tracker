@@ -59,7 +59,8 @@ test("competing starts and stale finishes leave the saved session intact", async
 });
 
 test("upgrade a phase one database and a phase one export", async () => {
-  const { active, history, calendar, weights, ...base } = starter("personal");
+  const { active, history, calendar, weights, weightStep, ...base } =
+    starter("personal");
   const original = { ...base, version: 1 };
   const old = new Dexie("mygym-personal");
   old.version(1).stores({ library: "" });
@@ -71,8 +72,33 @@ test("upgrade a phase one database and a phase one export", async () => {
     history,
     calendar,
     weights,
+    weightStep,
   });
   expect(validate(original, "personal")).toEqual(await personal.read());
+});
+test("v4 upgrade keeps history, body weights and the active draft", async () => {
+  const j = starter("personal");
+  const { active, weightStep, ...base } = j;
+  const old = {
+    ...base,
+    version: 4,
+    weights: { "2026-01-01": 70 },
+    history: [{ ...start(j, j.routines[0]), ended: Date.now() }],
+  };
+  const draft = start(j, j.routines[1]);
+  const db = new Dexie("mygym-personal");
+  db.version(4).stores({ library: "", drafts: "" });
+  await db.table("library").add(old, "journal");
+  await db.table("drafts").add(draft, "current");
+  db.close();
+  const upgraded = await personal.read();
+  expect(upgraded).toEqual({
+    ...old,
+    active: draft,
+    version: 5,
+    weightStep: 2.5,
+  });
+  expect(validate({ ...old, active: draft }, "personal")).toEqual(upgraded);
 });
 test("workout backup preserves active and finished sessions after wipe", async () => {
   const j = await personal.read();
@@ -80,7 +106,7 @@ test("workout backup preserves active and finished sessions after wipe", async (
   done.ended = Date.now();
   done.blocks[0].notes = '=unsafe, "text"';
   const active = start(j, j.routines[1]);
-  await personal.save(j, { ...j, active, history: [done] });
+  await personal.save(j, { ...j, weightStep: 1.25, active, history: [done] });
   const updated = { ...active, revision: crypto.randomUUID() };
   updated.blocks[0].sets[0].first = "12.";
   await personal.writeDraft(active.revision, updated);
@@ -117,7 +143,7 @@ test("v3 schedule and journal survive adding the optional weight log", async () 
   const j = starter("personal");
   const r = j.routines[0];
   j.calendar.overrides["2026-11-11"] = { id: r.id, name: r.name };
-  const { active, weights, ...oldData } = j;
+  const { active, weights, weightStep, ...oldData } = j;
   const db = new Dexie("mygym-personal");
   db.version(3).stores({ library: "", drafts: "" });
   await db.table("library").put({ ...oldData, version: 3 }, "journal");
@@ -134,7 +160,7 @@ test("phase two draft and finished history survive upgrade into the calendar", a
   const active = start(j, j.routines[0]);
   const done = start(j, j.routines[1]);
   done.ended = Date.now();
-  const { active: unused, calendar, ...base } = j;
+  const { active: unused, calendar, weightStep, ...base } = j;
   const old = new Dexie("mygym-personal");
   old.version(2).stores({ library: "", drafts: "" });
   await old
@@ -192,7 +218,8 @@ test("reject broken references, unknown fields, wrong versions and stale writes"
   for (const changes of [
     { exercises: [] },
     { future: true },
-    { version: 5 },
+    { version: 6 },
+    { weightStep: 0 },
     { routines: [...j.routines, j.routines[0]] },
   ]) {
     await expect(personal.save(j, { ...j, ...changes })).rejects.toThrow();
