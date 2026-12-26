@@ -106,3 +106,7 @@ The browser can deny persistent storage. Clearing site data removes local copies
 ## How I used AI
 
 I specified the workflows, calculation rules and acceptance criteria. Codex generated the first implementation, tests, illustration and documentation. I asked Codex to implement the calculations after defining their acceptance examples. The formulas, sources and trade-offs are in [LEARNING.md](LEARNING.md).
+
+## Licence
+
+[MIT](LICENSE)
