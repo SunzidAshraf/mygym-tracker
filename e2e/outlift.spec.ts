@@ -6,6 +6,8 @@ test("Outlift branding, dumbbell and hydration follow the accent", async ({
     p.getByRole("button", { name, exact: true }).click();
   await p.goto("/");
   await expect(p).toHaveTitle("Outlift");
+  const mark = p.locator(".outlift svg path");
+  await expect(mark).toHaveCSS("fill", "rgb(185, 255, 57)");
   await click("Explore demo");
   await click("Settings");
   await p.getByRole("button", { name: /^Appearance/ }).click();
@@ -17,12 +19,23 @@ test("Outlift branding, dumbbell and hydration follow the accent", async ({
   await click("Home");
   await expect(p.locator(".outlift")).toHaveText("Outlift");
   const rose = "rgb(255, 150, 171)";
-  await expect(p.locator(".outlift svg")).toHaveCSS("color", rose);
+  await expect(mark).toHaveCSS("fill", rose);
   await expect(p.locator(".today .bell text").first()).toHaveCSS("fill", rose);
   await p.screenshot({ path: "docs/outlift.png" });
   await click("Nutrition");
   await expect(p.locator(".hydration strong")).toHaveCSS("color", rose);
   await expect(p.locator("nav.bottom button")).toHaveCount(6);
+  await click("Home");
+  await click("Settings");
+  await p.getByRole("button", { name: /^Appearance/ }).click();
+  await click("Light");
+  await click("Blue accent");
+  await expect(p.getByRole("button", { name: "Blue accent" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await click("Home");
+  await expect(mark).toHaveCSS("fill", "rgb(36, 78, 178)");
 });
 test("offline activities, marathon distance, custom sports and history", async ({
   page: p,

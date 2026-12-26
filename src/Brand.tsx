@@ -1,11 +1,12 @@
 import { useContext } from "react";
 import { WeightUnit } from "./units";
 
+// Original launcher silhouette, shared by the themed wordmark and favicon.
 const mark =
-  "M34 6a26 26 0 1 0 24 24H46a14 14 0 1 1-12-12z M38 4h22v22l-7-7-20 20-8-8 20-20z";
+  "M52 354 69 344 39 296 70 277 100 325 117 314 63 227 106 200 160 287 326 184 271 96 315 69 369 156 386 145 356 98 387 79 417 127 434 116 461 159 444 170 474 218 443 237 413 189 396 200 450 287 407 314 353 227 188 330 242 417 198 444 144 357 127 368 157 416 126 435 96 387 79 398Z";
 export function favicon(color: string) {
   const svg =
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 76 76"><rect x="-6" y="-6" width="76" height="76" rx="16" fill="#111314"/><path fill="' +
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="100" fill="#111314"/><path fill="' +
     color +
     '" d="' +
     mark +
@@ -15,7 +16,7 @@ export function favicon(color: string) {
 export function Logo() {
   return (
     <strong className="outlift">
-      <svg viewBox="0 0 64 64" aria-hidden="true">
+      <svg viewBox="0 0 512 512" aria-hidden="true">
         <path fill="currentColor" d={mark} />
       </svg>
       <span>
