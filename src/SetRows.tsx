@@ -9,12 +9,19 @@ import {
   describe,
 } from "./session";
 type Props = {
+  only?: number;
   weightStep: number;
   block: Block;
   previous: Entry[];
   change: (fn: (b: Block) => void) => void;
 };
-export function SetRows({ block: b, previous, change, weightStep }: Props) {
+export function SetRows({
+  block: b,
+  previous,
+  change,
+  weightStep,
+  only,
+}: Props) {
   const [open, select] = useState("");
   const [error, warn] = useState("");
   const cardio = b.kind === "Cardio";
@@ -26,13 +33,18 @@ export function SetRows({ block: b, previous, change, weightStep }: Props) {
   return (
     <>
       <div className="columns">
-        <span>Set</span>
-        <span>Previous</span>
+        {only === undefined && (
+          <>
+            <span>Set</span>
+            <span>Previous</span>
+          </>
+        )}
         <span>{body ? "" : load}</span>
         <span>{count}</span>
         <Check />
       </div>
       {b.sets.map((x, i) => {
+        if (only !== undefined && i !== only) return null;
         const last = previous[i];
         function patch(fields: Partial<Entry>) {
           warn("");
@@ -88,19 +100,23 @@ export function SetRows({ block: b, previous, change, weightStep }: Props) {
         return (
           <div key={x.id} className={x.completed ? "logged" : ""}>
             <div className="columns">
-              <button
-                aria-label={"Set " + (i + 1) + " options"}
-                aria-expanded={open === x.id}
-                onClick={() => select(open === x.id ? "" : x.id)}
-              >
-                {x.type === "Work" ? i + 1 : x.type === "Drop" ? "D" : "W"}
-              </button>
-              <span>
-                {last
-                  ? (last.type === "Work" ? "" : last.type + " · ") +
-                    describe(b, last, unit)
-                  : "—"}
-              </span>
+              {only === undefined && (
+                <>
+                  <button
+                    aria-label={"Set " + (i + 1) + " options"}
+                    aria-expanded={open === x.id}
+                    onClick={() => select(open === x.id ? "" : x.id)}
+                  >
+                    {x.type === "Work" ? i + 1 : x.type === "Drop" ? "D" : "W"}
+                  </button>
+                  <span>
+                    {last
+                      ? (last.type === "Work" ? "" : last.type + " · ") +
+                        describe(b, last, unit)
+                      : "—"}
+                  </span>
+                </>
+              )}
               {body ? <span /> : field("first", load)}
               {field("second", count)}
               <button
@@ -176,16 +192,18 @@ export function SetRows({ block: b, previous, change, weightStep }: Props) {
         );
       })}
       {error && <p role="alert">{error}</p>}
-      <button
-        onClick={() =>
-          change((d) =>
-            d.sets.push(newSet(previous[d.sets.length] ?? d.sets.at(-1))),
-          )
-        }
-      >
-        <Plus />
-        Add set
-      </button>
+      {only === undefined && (
+        <button
+          onClick={() =>
+            change((d) =>
+              d.sets.push(newSet(previous[d.sets.length] ?? d.sets.at(-1))),
+            )
+          }
+        >
+          <Plus />
+          Add set
+        </button>
+      )}
     </>
   );
 }

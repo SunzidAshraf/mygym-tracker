@@ -1,0 +1,242 @@
+/* Journal shortcuts live in the Home menu, away from the workout logger. */
+.brand .journalMenu .row {
+  width: 100%;
+  min-height: 62px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  font-size: 16px;
+  padding: 12px;
+  gap: 10px;
+  margin: 10px 0;
+}
+.journalMenu header {
+  margin-bottom: 12px;
+}
+.journalMenu b {
+  padding: 9px;
+}
+.journalMenu .row span {
+  overflow-wrap: normal;
+}
+.journals,
+main.withNav > form:has(.outdoor) {
+  max-width: 680px;
+  margin-inline: auto;
+}
+.journals h2 {
+  font-size: clamp(23px, 5vw, 32px);
+}
+.journals .journalHero h2 {
+  max-width: 100%;
+  margin-top: 12px;
+}
+.journals .journalHero {
+  padding: 22px;
+}
+.activityDetail,
+.milestone {
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+}
+.activityDetail i {
+  font-weight: 700;
+}
+.milestone {
+  color: var(--accent);
+  font-size: 15px;
+  margin: 12px 0;
+}
+.journals .row {
+  padding: 15px 17px;
+}
+.journals article.panel {
+  padding: 8px 12px;
+  gap: 12px;
+}
+.journals article.panel > svg,
+.featureSettings summary svg:first-child {
+  color: var(--accent);
+}
+.journals article button {
+  background: none;
+  border: none;
+}
+.featureSettings {
+  padding: 12px 14px;
+}
+.featureSettings summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 17px;
+  min-height: 52px;
+}
+.featureSettings summary svg:last-child {
+  margin-left: auto;
+}
+.featureSettings[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.featureSettings label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+}
+.featureSettings select {
+  text-overflow: ellipsis;
+  font-size: 16px;
+}
+@media (max-width: 365px) {
+  header.brand {
+    gap: 2px;
+  }
+  .brand > button {
+    width: 44px;
+    padding: 8px;
+  }
+  .brand strong.outlift {
+    gap: 3px;
+    font-size: 19px;
+  }
+  .brand .outlift svg {
+    width: 30px;
+  }
+  .featureSettings label {
+    display: block;
+    padding-top: 12px;
+  }
+}
+header .launchFocus {
+  width: auto;
+  gap: 7px;
+  min-height: 44px;
+  padding: 10px 13px;
+  background: var(--tint);
+  color: var(--accent);
+  border: 0;
+}
+.launchFocus svg {
+  width: 18px;
+}
+body:has(.focusView[open]) {
+  overflow: hidden;
+}
+.focusView {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--text);
+  background:
+    radial-gradient(ellipse at top, var(--soft), transparent 55%), var(--page);
+}
+.focusInner {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  max-width: 560px;
+  margin: auto;
+  padding: max(14px, env(safe-area-inset-top))
+    max(18px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom))
+    max(18px, env(safe-area-inset-left));
+  gap: 20px;
+}
+.focusInner header {
+  margin: 0;
+}
+.focusInner header small {
+  color: var(--muted);
+}
+.focusWork {
+  margin: auto 0;
+  text-align: center;
+}
+.focusWork h2 {
+  font-size: clamp(30px, 7vw, 46px);
+  margin: 10px 0 22px;
+}
+.focusWork .columns {
+  grid-template-columns: 1fr 1fr 64px;
+  gap: 10px;
+  font-size: 15px;
+}
+.focusWork .columns input,
+.focusWork .columns button {
+  min-height: 68px;
+  font-size: clamp(22px, 5vw, 32px);
+  border-radius: 18px;
+}
+.focusWork .columns button {
+  border-color: var(--accent);
+}
+.focusWork .columns svg {
+  width: 25px;
+}
+.focusWork > .columns > svg {
+  visibility: hidden;
+}
+.focusWork .columns button svg {
+  height: 28px;
+  width: 28px;
+}
+.focusView .clock {
+  position: static;
+  justify-content: center;
+  gap: 10px;
+  background: none;
+  margin: auto 0;
+  padding: 18px 0;
+  border-block: 1px solid var(--border);
+}
+.focusView .timerReadout {
+  background: none;
+  max-width: none;
+  border: none;
+  justify-content: center;
+}
+.focusView .timerReadout span {
+  font-size: clamp(24px, 7vw, 40px);
+  text-align: center;
+}
+.focusView .timerReadout em {
+  font-size: 14px;
+}
+.focusSteps {
+  display: grid;
+  grid-template-columns: 54px 1fr;
+  gap: 10px;
+}
+.focusSteps:has(button:nth-child(3)) {
+  grid-template-columns: 52px 52px 1fr;
+}
+.focusSteps button {
+  margin: 0;
+  min-height: 56px;
+}
+@media (max-height: 520px) and (min-width: 680px) {
+  .focusInner {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    max-width: 1000px;
+    gap: 12px;
+  }
+  .focusInner header {
+    grid-column: 1/-1;
+  }
+  .focusWork {
+    grid-row: 2/4;
+  }
+  .focusWork h2 {
+    font-size: 28px;
+    margin: 6px 0;
+  }
+}

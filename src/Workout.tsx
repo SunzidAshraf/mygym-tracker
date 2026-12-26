@@ -1,7 +1,7 @@
+import { visible } from "./extras";
 import { WorkoutTools, targetText, useScreenAwake } from "./TrainingTools";
 import { removeBlock, undoRemoval, updateBlock } from "./training";
-import { ActivityLog } from "./ActivityLog";
-import { Footprints, ChevronRight } from "lucide-react";
+import { Maximize, ChevronLeft, ChevronRight } from "lucide-react";
 import { Editor } from "./Editor";
 import { useState, useRef, useEffect, useMemo } from "react";
 import {
@@ -27,6 +27,7 @@ import {
   type Session,
   start,
   newBlock,
+  newSet,
   lastSets,
   describe,
 } from "./session";
@@ -52,32 +53,6 @@ export function Workout({
   back,
   library,
 }: Props & { library: () => void }) {
-  const [logging, setLogging] = useState(false);
-  useEffect(() => {
-    if (!creating) setLogging(false);
-  }, [creating]);
-  const [saved, notify] = useState("");
-  function openLog() {
-    if (!canLeave.current()) return;
-    notify("");
-    create(true);
-    setLogging(true);
-    window.scrollTo(0, 0);
-  }
-  const activityButton = (
-    <>
-      <button className="row" aria-label="Log activity" onClick={openLog}>
-        <b>
-          <Footprints />
-        </b>
-        <span>
-          Log activity<em>Running, marathon, football & more</em>
-        </span>
-        <ChevronRight />
-      </button>
-      {saved && <p role="status">{saved} saved to History.</p>}
-    </>
-  );
   const plan = planned(data.calendar, localDate());
   const today = data.routines.find((r) => r.id === plan?.id && !r.archived);
   const [custom, setCustom] = useState<{ base: Journal; id: string }>();
@@ -97,19 +72,6 @@ export function Workout({
       setBusy(false);
     }
   }
-  if (logging && creating)
-    return (
-      <ActivityLog
-        data={data}
-        store={store}
-        close={(name) => {
-          notify(name ?? "");
-          setLogging(false);
-          create(false);
-          window.scrollTo(0, 0);
-        }}
-      />
-    );
   if (summary) {
     const count = summary.blocks.filter((b) =>
       b.sets.some((x) => x.completed && x.type !== "Warm-up"),
@@ -180,7 +142,6 @@ export function Workout({
         store={store}
         data={data}
         back={back}
-        activityButton={activityButton}
         initial={data.active}
         finish={show}
       />
@@ -212,7 +173,6 @@ export function Workout({
             <Plus />
             Start empty workout
           </button>
-          {activityButton}
           <button onClick={library}>Library</button>
           <WorkoutTools data={data} store={store} />
         </div>
@@ -292,7 +252,7 @@ function Clock({
 }: {
   s: Session;
   set: (t: Session["timer"]) => void;
-  control: (action: "pause" | "start" | "reset", now: number) => void;
+  control?: (action: "pause" | "start" | "reset", now: number) => void;
 }) {
   const restDialog = useRef<HTMLDialogElement>(null);
   const workoutDialog = useRef<HTMLDialogElement>(null);
@@ -307,7 +267,7 @@ function Clock({
       return;
     const time = Date.now();
     tick(time);
-    control(action, time);
+    control?.(action, time);
     workoutDialog.current?.close();
   }
   const [now, tick] = useState(Date.now);
@@ -368,51 +328,55 @@ function Clock({
         <button aria-label="Reset timer" onClick={() => choose(seconds)}>
           <RotateCcw />
         </button>
-        <button
-          className="timerReadout"
-          aria-label="Workout timer"
-          aria-haspopup="dialog"
-          onClick={() => workoutDialog.current?.showModal()}
-        >
-          <span>
-            {timeLabel(workoutMs(s, now))}
-            <em>{paused ? "Paused" : "Workout"}</em>
-          </span>
-          <ChevronDown />
-        </button>
+        {control && (
+          <button
+            className="timerReadout"
+            aria-label="Workout timer"
+            aria-haspopup="dialog"
+            onClick={() => workoutDialog.current?.showModal()}
+          >
+            <span>
+              {timeLabel(workoutMs(s, now))}
+              <em>{paused ? "Paused" : "Workout"}</em>
+            </span>
+            <ChevronDown />
+          </button>
+        )}
       </div>
-      <dialog
-        ref={workoutDialog}
-        className="timerDialog"
-        aria-label="Workout timer controls"
-      >
-        <header>
-          <div>
-            <h3>Workout timer</h3>
+      {control && (
+        <dialog
+          ref={workoutDialog}
+          className="timerDialog"
+          aria-label="Workout timer controls"
+        >
+          <header>
+            <div>
+              <h3>Workout timer</h3>
+            </div>
+            <button
+              aria-label="Close workout timer"
+              onClick={() => workoutDialog.current?.close()}
+            >
+              <X />
+            </button>
+          </header>
+          <output>{timeLabel(workoutMs(s, now))}</output>
+          <em>{paused ? "Stopped" : "Running"} · Rest timer is separate</em>
+          <div className="shortcuts">
+            <button
+              className="primary"
+              onClick={() => adjust(paused ? "start" : "pause")}
+            >
+              {paused ? <Play /> : <Pause />}
+              {paused ? (s.stopwatch?.elapsed ? "Resume" : "Start") : "Pause"}
+            </button>
+            <button onClick={() => adjust("reset")}>
+              <RotateCcw />
+              Reset
+            </button>
           </div>
-          <button
-            aria-label="Close workout timer"
-            onClick={() => workoutDialog.current?.close()}
-          >
-            <X />
-          </button>
-        </header>
-        <output>{timeLabel(workoutMs(s, now))}</output>
-        <em>{paused ? "Stopped" : "Running"} · Rest timer is separate</em>
-        <div className="shortcuts">
-          <button
-            className="primary"
-            onClick={() => adjust(paused ? "start" : "pause")}
-          >
-            {paused ? <Play /> : <Pause />}
-            {paused ? (s.stopwatch?.elapsed ? "Resume" : "Start") : "Pause"}
-          </button>
-          <button onClick={() => adjust("reset")}>
-            <RotateCcw />
-            Reset
-          </button>
-        </div>
-      </dialog>
+        </dialog>
+      )}
       <dialog
         ref={restDialog}
         className="timerDialog"
@@ -461,7 +425,6 @@ function Clock({
 }
 
 function Logger({
-  activityButton,
   canLeave,
   create,
   store,
@@ -470,12 +433,23 @@ function Logger({
   back,
   finish,
 }: Props & {
-  activityButton: React.ReactNode;
   initial: Session;
   finish: (s: Session) => void;
 }) {
   const [s, render] = useState(initial);
   const [menu, selectMenu] = useState("");
+  const focusRef = useRef<HTMLDialogElement>(null);
+  const [position, focusSet] = useState<number | null>(null);
+  const sequence = s.blocks.flatMap((block, i) =>
+    block.sets.map((row, j) => ({ block, i, j, row })),
+  );
+  const current = position === null ? undefined : sequence[position];
+
+  function launchFocus() {
+    const next = sequence.findIndex((item) => !item.row.completed);
+    focusSet(next < 0 ? sequence.length - 1 : next);
+    focusRef.current?.showModal();
+  }
   const [wide, setWide] = useState(
     () => matchMedia("(min-width: 720px)").matches,
   );
@@ -635,7 +609,113 @@ function Logger({
           <h2>{s.name}</h2>
           {awake && <em>{awake}</em>}
         </div>
+        {sequence.length > 0 && visible(data, "focus") && (
+          <button className="launchFocus" onClick={launchFocus}>
+            <Maximize />
+            Focus
+          </button>
+        )}
       </header>
+      <dialog
+        aria-label="Focus mode"
+        className="focusView"
+        ref={focusRef}
+        onClose={(e) => {
+          if (e.target === e.currentTarget) focusSet(null);
+        }}
+      >
+        {position !== null && current && (
+          <>
+            <div className="focusInner">
+              <header>
+                <div>
+                  <small>
+                    {data.mode === "demo" ? "DEMO · " : ""}
+                    {status}
+                  </small>
+                </div>
+                <button
+                  aria-label="Exit focus"
+                  onClick={() => focusRef.current?.close()}
+                >
+                  <X />
+                </button>
+              </header>
+              {error && <p role="alert">{error} Exit focus to review.</p>}
+              <div className="focusWork">
+                <small>
+                  {current.row.type} · Set {current.j + 1} of{" "}
+                  {current.block.sets.length}
+                </small>
+                <h2>{current.block.name}</h2>
+                <SetRows
+                  key={current.row.id}
+                  only={current.j}
+                  block={current.block}
+                  previous={[]}
+                  weightStep={data.weightStep}
+                  change={(fn) =>
+                    edit((d) =>
+                      updateBlock(
+                        d,
+                        current.i,
+                        fn,
+                        data.options.autoRest,
+                        Date.now(),
+                      ),
+                    )
+                  }
+                />
+              </div>
+              <Clock
+                s={s}
+                set={(timer) =>
+                  edit((d) => {
+                    d.timer = timer;
+                  })
+                }
+              />
+              <div className="focusSteps">
+                <button
+                  aria-label="Previous set"
+                  disabled={position === 0}
+                  onClick={() => focusSet(position - 1)}
+                >
+                  <ChevronLeft />
+                </button>
+                {current.j === current.block.sets.length - 1 && (
+                  <button
+                    aria-label="Add set"
+                    onClick={() => {
+                      edit((d) =>
+                        d.blocks[current.i].sets.push(newSet(current.row)),
+                      );
+                      focusSet(position + 1);
+                    }}
+                  >
+                    <Plus />
+                  </button>
+                )}
+                <button
+                  className="primary"
+                  onClick={() => {
+                    if (position + 1 === sequence.length)
+                      focusRef.current?.close();
+                    else focusSet(position + 1);
+                  }}
+                >
+                  {position + 1 === sequence.length
+                    ? "Review workout"
+                    : current.row.completed
+                      ? "Next set"
+                      : "Skip set"}
+                  <ChevronRight />
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </dialog>
       {error && (
         <section role="alert">
           {error}
@@ -676,15 +756,17 @@ function Logger({
         </section>
       )}
       <WorkoutTools data={data} store={store} />
-      <Clock
-        s={s}
-        control={(action, time) =>
-          edit((d) => {
-            d.stopwatch = changeClock(d, action, time);
-          })
-        }
-        set={(t) => edit((d) => (d.timer = t))}
-      />
+      {position === null && (
+        <Clock
+          s={s}
+          control={(action, time) =>
+            edit((d) => {
+              d.stopwatch = changeClock(d, action, time);
+            })
+          }
+          set={(t) => edit((d) => (d.timer = t))}
+        />
+      )}
       {!s.blocks.length && <p>Add an exercise to log your first set.</p>}
       {s.blocks.map((b, i) => {
         const hint = data.exercises.find((e) => e.id === b.id)?.notes;
@@ -817,15 +899,11 @@ function Logger({
           ))}
         </select>
       }
-      <button disabled={status !== "Saved"} onClick={() => create(true)}>
-        <Plus />
-        Create exercise
-      </button>
+
       <p>
         Enter {data.unit} per dumbbell. Use assisted {data.unit} for assisted
         exercises. Tap a set number for warm-ups and drops.
       </p>
-      {activityButton}
       <button onClick={() => exit("discard")}>Discard workout</button>
       <div className="dock">
         {s.removed && (

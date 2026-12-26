@@ -1,3 +1,4 @@
+import { visible } from "./extras";
 import { useState, useEffect, useContext } from "react";
 import { Calculator, SlidersHorizontal } from "lucide-react";
 import type { Journal, Store, WorkoutOptions } from "./data";
@@ -257,6 +258,7 @@ export function TrainingOptions({
   );
 }
 export function WorkoutTools({ store, data }: { store: Store; data: Journal }) {
+  if (!visible(data, "tools")) return null;
   return (
     <div className="workoutTools">
       <PlateCalculator />

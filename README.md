@@ -1,6 +1,14 @@
-# Outlift 2.2
+# Outlift 2.3
+
+Open **Home → ☰ More journals** for Running & marathons, Sports & activities or Blood donation. In **Settings → Show & hide**, hide optional features until tomorrow, for a week or until you turn them back on. Hiding preserves records and shared history.
+
+**Focus** in a workout opens one set and its rest timer in a full-window view. Use the checkmark to log the set, then Next set. Exit or review to return to the workout. This uses the same draft, timer and autosave as the standard logger.
+
+Donation dates are private journal entries included in JSON backups. The four-calendar-month reminder clamps to the last day of shorter months. It does not determine eligibility. Check [local donor selection requirements](https://www.who.int/campaigns/world-blood-donor-day/who-can-give-blood).
 
 The same journal works across screen sizes. From 720 CSS pixels, dashboards and charts use two columns and the workout logger shows up to three recent sessions for each exercise. At 1,000 pixels, the six navigation buttons move to a sidebar. Resizing keeps the current workout open. Different devices and browser profiles have separate local journals. Use JSON backup and restore to transfer a journal.
+
+<img src="docs/focus.png" width="240" alt="Focused workout logging"> <img src="docs/runs.png" width="240" alt="Marathon history and average pace">
 
 ## Workout tools
 
@@ -36,7 +44,7 @@ Open **Settings → Appearance**. Dark is the default. Light and System are also
 
 ## Sports and outdoor activities
 
-Use **Workout → Log activity** for running, marathons, football and other sports. Select **Other activity** to create your own. Enter the finish time, duration in minutes, optional distance in kilometres and notes. The race presets suggest an editable distance. This is a manual log without GPS. Save the form to add it to History, where you can edit or delete it.
+Use **Running & marathons → Log run** to see average minutes per kilometre from time and distance. Use **Sports & activities → Log activity** for football and other sports. Select **Other activity** to create your own. Enter the finish time, duration in minutes, optional distance in kilometres and notes. The race presets suggest an editable distance. This is a manual log without GPS. Save the form to add it to History, where you can edit or delete it.
 
 Progress shows time and distance plus an activity filter for duration trends. A separate activity counts toward total workouts without completing a planned gym session. Existing MyGym Tracker backups still open in Outlift.
 
@@ -87,7 +95,7 @@ Open the printed localhost address. In another terminal run `npm run e2e` with C
 
 ## Architecture and decisions
 
-React renders the selected mode and library. Editor.tsx keeps a library draft until Save. The Store in src/data.ts is the only IndexedDB interface. Dexie schema v8 keeps the active workout separate from the library and finished sessions. A transaction checks the revision before writing. Zod validates imports and saved data, including backups from versions 1 through 7. A temporary localStorage copy covers the interval before IndexedDB confirms a workout edit.
+React renders the selected mode and library. Editor.tsx keeps a library draft until Save. The Store in src/data.ts is the only IndexedDB interface. Dexie schema v9 keeps the active workout separate from the library and finished sessions. A transaction checks the revision before writing. Zod validates imports and saved data, including backups from versions 1 through 8. A temporary localStorage copy covers the interval before IndexedDB confirms a workout edit.
 
 Vite builds relative asset URLs for a repository subpath. Workbox caches the app files. The browser stores journal data separately in IndexedDB. Future database changes need additive, tested migrations and backward-compatible backup readers.
 

@@ -1,3 +1,5 @@
+import { MoreMenu } from "./Journals";
+import { visible, type JournalPage } from "./extras";
 import { Logo, DumbbellArt } from "./Brand";
 import { useState, useEffect, useMemo } from "react";
 import { personalBests, scheduledStreak } from "./stats";
@@ -85,7 +87,7 @@ export function Home({
 }: {
   data: Journal;
   store: Store;
-  go: (page: Tab | "library") => void;
+  go: (page: Tab | "library" | JournalPage) => void;
   settings: () => void;
 }) {
   const today = useToday();
@@ -151,6 +153,7 @@ export function Home({
           <Logo />
           <h2>Home</h2>
         </div>
+        <MoreMenu data={data} go={go} today={today} />
         <button aria-label="Library" onClick={() => go("library")}>
           <BookOpen />
         </button>
@@ -258,68 +261,76 @@ export function Home({
             <h2>{month.size}</h2>
           </section>
         </div>
-        <button className="row lastWorkout" onClick={() => go("history")}>
-          <b>
-            <History />
-          </b>
-          <span>
-            {last ? last.session.name : "Workout history"}
-            <em>
-              {last
-                ? (last.session.outdoor
-                    ? "Last activity · "
-                    : "Last workout · ") + dateOf(last.day).toLocaleDateString()
-                : "Finished sessions appear here"}
-            </em>
-          </span>
-          <ChevronRight />
-        </button>
-        <section className="panel recentWorkouts">
-          <div className="heading">
-            <h3>
-              <History size={18} /> Recent sessions
-            </h3>
-            <button aria-label="Open history" onClick={() => go("history")}>
+        {visible(data, "recent", today) && (
+          <>
+            <button className="row lastWorkout" onClick={() => go("history")}>
+              <b>
+                <History />
+              </b>
+              <span>
+                {last ? last.session.name : "Workout history"}
+                <em>
+                  {last
+                    ? (last.session.outdoor
+                        ? "Last activity · "
+                        : "Last workout · ") +
+                      dateOf(last.day).toLocaleDateString()
+                    : "Finished sessions appear here"}
+                </em>
+              </span>
               <ChevronRight />
             </button>
-          </div>
-          {!rows.length && <p>Finished sessions appear here.</p>}
-          {rows
-            .slice(-3)
-            .reverse()
-            .map(({ day, session }) => (
-              <div className="record" key={session.id}>
-                <div>
-                  {session.name}
-                  <em>
-                    {session.outdoor ? "Activity" : "Workout"} ·{" "}
-                    {Math.round(workoutMs(session, session.ended!) / 60000)} min
-                  </em>
-                </div>
-                <time dateTime={day}>
-                  {dateOf(day).toLocaleDateString("en", {
-                    day: "numeric",
-                    month: "short",
-                    year: "2-digit",
-                  })}
-                </time>
+            <section className="panel recentWorkouts">
+              <div className="heading">
+                <h3>
+                  <History size={18} /> Recent sessions
+                </h3>
+                <button aria-label="Open history" onClick={() => go("history")}>
+                  <ChevronRight />
+                </button>
               </div>
-            ))}
-        </section>
-        <div className="panel latest">
-          <h3>
-            <Trophy size={18} /> Latest PRs
-          </h3>
-          {latest.length ? (
-            <Timeline events={latest} />
-          ) : (
-            <p>
-              {rows.length
-                ? "First results set your baselines. Improvements appear here."
-                : "Your first workout will set a baseline."}
-            </p>
-          )}
-        </div>
+              {!rows.length && <p>Finished sessions appear here.</p>}
+              {rows
+                .slice(-3)
+                .reverse()
+                .map(({ day, session }) => (
+                  <div className="record" key={session.id}>
+                    <div>
+                      {session.name}
+                      <em>
+                        {session.outdoor ? "Activity" : "Workout"} ·{" "}
+                        {Math.round(workoutMs(session, session.ended!) / 60000)}{" "}
+                        min
+                      </em>
+                    </div>
+                    <time dateTime={day}>
+                      {dateOf(day).toLocaleDateString("en", {
+                        day: "numeric",
+                        month: "short",
+                        year: "2-digit",
+                      })}
+                    </time>
+                  </div>
+                ))}
+            </section>
+          </>
+        )}
+        {visible(data, "records", today) && (
+          <div className="panel latest">
+            <h3>
+              <Trophy size={18} /> Latest PRs
+            </h3>
+            {latest.length ? (
+              <Timeline events={latest} />
+            ) : (
+              <p>
+                {rows.length
+                  ? "First results set your baselines. Improvements appear here."
+                  : "Your first workout will set a baseline."}
+              </p>
+            )}
+          </div>
+        )}
       </div>
     </>
   );

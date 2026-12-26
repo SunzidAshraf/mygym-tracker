@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ArrowLeft, Footprints, Bike, Mountain, Activity } from "lucide-react";
+import { isRun, pace } from "./extras";
+import { ArrowLeft, Activity } from "lucide-react";
 import { localDate } from "./calendar";
 import type { Journal, Store } from "./data";
 import { sports, logActivity } from "./outdoors";
@@ -12,21 +13,34 @@ export function ActivityLog({
   store,
   close,
   original,
+  initial,
+  running,
 }: {
   data: Journal;
   store: Store;
   original?: Session;
+  initial?: string;
+  running?: boolean;
   close: (saved?: string) => void;
 }) {
   const block = original?.blocks[0];
   const set = block?.sets[0];
-  const [name, pick] = useState(block?.name ?? "Running");
+  const [name, pick] = useState(
+    block?.name ?? initial ?? (running === false ? "Football" : "Running"),
+  );
   const [other, type] = useState("");
   const [finish, date] = useState(() =>
     localTime(new Date(original?.ended ?? Date.now())),
   );
   const [minutes, duration] = useState(set?.first ?? "");
-  const [distance, measure] = useState(set?.second ?? "");
+  const [distance, measure] = useState(
+    set?.second ??
+      (name === "Marathon"
+        ? "42.195"
+        : name === "Half marathon"
+          ? "21.098"
+          : ""),
+  );
   const [notes, write] = useState(block?.notes ?? "");
   const [busy, lock] = useState(false);
   const [error, report] = useState("");
@@ -34,14 +48,17 @@ export function ActivityLog({
     ...new Set([
       ...sports,
       ...(block ? [block.name] : []),
+      ...(initial ? [initial] : []),
       ...data.exercises
         .filter((e) => !e.archived && e.kind === "Cardio")
         .map((e) => e.name),
     ]),
-  ];
+  ].filter((s) => running === undefined || isRun(s) === running);
   async function save() {
     lock(true);
     try {
+      if (running === false && isRun((name || other).trim()))
+        throw Error("Use Running & marathons for runs.");
       const next = logActivity(data, {
         name: name || other,
         finish,
@@ -96,31 +113,15 @@ export function ActivityLog({
         <section className="panel">
           <h3>
             <Activity />
-            Sports & outdoors
+            {running ? "Running & marathons" : "Sports & outdoors"}
           </h3>
-          <div className="sports">
-            {["Running", "Cycling", "Hiking"].map((sport, i) => {
-              const Icon = [Footprints, Bike, Mountain][i];
-              return (
-                <button
-                  type="button"
-                  key={sport}
-                  aria-pressed={name === sport}
-                  onClick={() => choose(sport)}
-                >
-                  <Icon />
-                  {sport}
-                </button>
-              );
-            })}
-          </div>
           <label>
             Activity type
             <select value={name} onChange={(e) => choose(e.target.value)}>
               {choices.map((s) => (
                 <option key={s}>{s}</option>
               ))}
-              <option value="">Other activity</option>
+              {!running && <option value="">Other activity</option>}
             </select>
           </label>
           {!name && (
@@ -164,6 +165,11 @@ export function ActivityLog({
               />
             </label>
           </div>
+          {isRun(name) && pace(minutes, distance) && (
+            <div className="milestone">
+              Average pace · {pace(minutes, distance)}
+            </div>
+          )}
           <label>
             Notes
             <textarea

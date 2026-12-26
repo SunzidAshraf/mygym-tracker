@@ -35,6 +35,8 @@ import {
 import { Editor } from "./Editor";
 import { Schedule } from "./Schedule";
 import { History } from "./History";
+import { FeatureSettings, Journals } from "./Journals";
+import type { JournalPage } from "./extras";
 import { Home, Bottom, type Tab } from "./Home";
 import { Progress } from "./Progress";
 import { Workout } from "./Workout";
@@ -145,7 +147,7 @@ function App() {
 function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
   const [store] = useState(() => new Store(mode));
   useEffect(() => () => store.close(), [store]);
-  const [screen, go] = useState<"init" | "library" | Tab>("init");
+  const [screen, go] = useState<"init" | "library" | JournalPage | Tab>("init");
   const [problem, fail] = useState("");
   const [copy, retain] = useState<{ key: string; raw: string }>();
   useEffect(() => {
@@ -286,6 +288,15 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
         {screen === "home" && !settings && <InstallPrompt />}
         {screen === "home" && !settings ? (
           <Home store={store} data={data} go={go} settings={() => show(true)} />
+        ) : screen === "runs" || screen === "sports" || screen === "blood" ? (
+          <Journals
+            key={screen}
+            page={screen}
+            data={data}
+            store={store}
+            back={() => go("home")}
+            guard={guard}
+          />
         ) : screen === "nutrition" ? (
           <Nutrition data={data} store={store} />
         ) : screen === "progress" ? (
@@ -488,6 +499,7 @@ function Preferences({
             j.routines.length +
             " routines",
           "Active workout: " + (j.active?.name ?? "None"),
+          "Donation dates: " + j.donations.length,
           "Weight entries: " +
             Object.keys(j.weights).length +
             " · Increment: " +
@@ -526,11 +538,12 @@ function Preferences({
           <ArrowLeft />
         </button>
         <div>
-          <small>OUTLIFT 2.2</small>
+          <small>OUTLIFT 2.3</small>
           <h2>Settings</h2>
         </div>
       </header>
       <AppearanceSettings mode={data.mode} />
+      <FeatureSettings data={data} store={store} />
       <h3>Local backup</h3>
       <p>
         Last backup ·{" "}
@@ -538,7 +551,8 @@ function Preferences({
       </p>
       <p>
         Your journal stays on this device in this browser. Restore opens an
-        Outlift JSON file locally. No workout data is uploaded.
+        Outlift JSON file locally. Backups include private donation dates. No
+        journal data is uploaded.
       </p>
       <button className="primary" onClick={backup}>
         <Download />
@@ -687,3 +701,4 @@ import "./polish.css";
 import "./theme.css";
 import "./training.css";
 import "./responsive.css";
+import "./extras.css";
