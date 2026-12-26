@@ -55,10 +55,25 @@ export function updateBlock(
     const index = entries.findIndex((x) => !current.has(x.id));
     s.removed = { type: "set", blockId: b.id, index, item: entries[index] };
   }
+  const checked = b.sets.findIndex(
+    (x) => x.completed && before.get(x.id)?.completed === false,
+  );
+  if (checked < 0) return;
+  const row = b.sets[checked],
+    next = b.sets[checked + 1];
+  // Only suggest a repeat in an untouched work row. Never mark it complete.
   if (
-    auto &&
-    b.sets.some((x) => x.completed && before.get(x.id)?.completed === false)
+    row.type === "Work" &&
+    next?.type === "Work" &&
+    !next.completed &&
+    !next.first &&
+    !next.second
   ) {
+    next.first = row.first;
+    next.second = row.second;
+    next.unit = row.unit;
+  }
+  if (auto) {
     const seconds = s.timer.seconds ?? 90;
     s.timer = { seconds, left: seconds * 1000, deadline: now + seconds * 1000 };
   }

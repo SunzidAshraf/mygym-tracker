@@ -10,12 +10,19 @@ import {
   ArrowDown,
   Plus,
   Trash2,
-  Timer,
+  ChevronDown,
+  MoreHorizontal,
+  X,
+  Pause,
+  Play,
   RotateCcw,
   Link2,
 } from "lucide-react";
 import type { Journal, Store, Routine } from "./data";
 import {
+  workoutMs,
+  timeLabel,
+  changeClock,
   type Block,
   type Session,
   start,
@@ -112,23 +119,25 @@ export function Workout({
         <small>SESSION SAVED</small>
         <h2>{summary.name}</h2>
         <p>
-          {duration(summary.started, summary.ended!)} · {count}{" "}
+          {timeLabel(workoutMs(summary, summary.ended!))} · {count}{" "}
           {count === 1 ? "exercise" : "exercises"}
         </p>
         <SessionMetrics session={summary} history={data.history} />
-        {summary.blocks.map((b) => (
-          <section className="block" key={b.id}>
-            <h3>{b.name}</h3>
-            {b.sets
-              .filter((x) => x.completed)
-              .map((x) => (
-                <p key={x.id}>
-                  {x.type} · {describe(b, x, data.unit)}
-                </p>
-              ))}
-            {b.notes && <p>{b.notes}</p>}
-          </section>
-        ))}
+        {summary.blocks
+          .filter((b) => b.notes || b.sets.some((x) => x.completed))
+          .map((b) => (
+            <section className="block" key={b.id}>
+              <h3>{b.name}</h3>
+              {b.sets
+                .filter((x) => x.completed)
+                .map((x) => (
+                  <p key={x.id}>
+                    {x.type} · {describe(b, x, data.unit)}
+                  </p>
+                ))}
+              {b.notes && <p>{b.notes}</p>}
+            </section>
+          ))}
         <button className="primary" onClick={back}>
           Done
         </button>
@@ -223,10 +232,6 @@ export function Workout({
   );
 }
 
-function duration(started: number, end: number) {
-  const seconds = Math.max(0, Math.floor((end - started) / 1000));
-  return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
-}
 // Keep the compact Previous column on every screen. Wide screens also show recent sessions.
 function ExerciseHistory({ block, data }: { block: Block; data: Journal }) {
   const { id, kind } = block;
@@ -280,7 +285,31 @@ function ExerciseHistory({ block, data }: { block: Block; data: Journal }) {
   );
 }
 
-function Clock({ s, set }: { s: Session; set: (t: Session["timer"]) => void }) {
+function Clock({
+  s,
+  set,
+  control,
+}: {
+  s: Session;
+  set: (t: Session["timer"]) => void;
+  control: (action: "pause" | "start" | "reset", now: number) => void;
+}) {
+  const restDialog = useRef<HTMLDialogElement>(null);
+  const workoutDialog = useRef<HTMLDialogElement>(null);
+  const paused = s.stopwatch?.since === null;
+  function adjust(action: "pause" | "start" | "reset") {
+    if (
+      action === "reset" &&
+      !confirm(
+        "Reset workout time to zero? Your sets and rest timer will stay unchanged.",
+      )
+    )
+      return;
+    const time = Date.now();
+    tick(time);
+    control(action, time);
+    workoutDialog.current?.close();
+  }
   const [now, tick] = useState(Date.now);
   useEffect(() => {
     const refresh = () => tick(Date.now());
@@ -293,12 +322,12 @@ function Clock({ s, set }: { s: Session; set: (t: Session["timer"]) => void }) {
   }, []);
   const { deadline, left, seconds = 90 } = s.timer;
   const total = seconds * 1000;
-  const [open, toggle] = useState(false);
+
   const [custom, type] = useState(String(seconds));
   function choose(value: number) {
     set({ deadline: null, seconds: value, left: value * 1000 });
     type(String(value));
-    toggle(false);
+    restDialog.current?.close();
   }
   const remaining = (time: number) =>
     deadline === null ? left : Math.max(0, Math.min(total, deadline - time));
@@ -309,18 +338,16 @@ function Clock({ s, set }: { s: Session; set: (t: Session["timer"]) => void }) {
       <div className="clock">
         <button
           aria-label="Set rest duration"
-          aria-expanded={open}
-          onClick={() => {
-            if (!open) window.scrollTo(0, 0);
-            toggle(!open);
-          }}
+          aria-haspopup="dialog"
+          className="timerReadout"
+          onClick={() => restDialog.current?.showModal()}
         >
-          <Timer />
+          <span>
+            {ms ? timeLabel(ms + 999) : "Rest over"}
+            <em>Rest timer</em>
+          </span>
+          <ChevronDown />
         </button>
-        <span>
-          {ms ? duration(0, ms + 999) : "Rest over"}
-          <em>Rest timer</em>
-        </span>
         <button
           onClick={() => {
             const time = Date.now();
@@ -341,42 +368,94 @@ function Clock({ s, set }: { s: Session; set: (t: Session["timer"]) => void }) {
         <button aria-label="Reset timer" onClick={() => choose(seconds)}>
           <RotateCcw />
         </button>
-        <span>
-          {duration(s.started, now)}
-          <em>Workout</em>
-        </span>
+        <button
+          className="timerReadout"
+          aria-label="Workout timer"
+          aria-haspopup="dialog"
+          onClick={() => workoutDialog.current?.showModal()}
+        >
+          <span>
+            {timeLabel(workoutMs(s, now))}
+            <em>{paused ? "Paused" : "Workout"}</em>
+          </span>
+          <ChevronDown />
+        </button>
       </div>
-      {open && (
-        <section className="panel">
-          <h3>Rest duration</h3>
-          <div className="quickChoices">
-            {[30, 60, 90, 120, 180].map((n) => (
-              <button
-                key={n}
-                aria-pressed={seconds === n}
-                onClick={() => choose(n)}
-              >
-                {duration(0, n * 1000)}
-              </button>
-            ))}
+      <dialog
+        ref={workoutDialog}
+        className="timerDialog"
+        aria-label="Workout timer controls"
+      >
+        <header>
+          <div>
+            <h3>Workout timer</h3>
           </div>
-          <label>
-            Custom seconds (1–3600)
-            <input
-              inputMode="numeric"
-              value={custom}
-              onChange={(e) => type(e.target.value)}
-            />
-          </label>
           <button
-            disabled={!/^\d+$/.test(custom) || +custom < 1 || +custom > 3600}
-            onClick={() => choose(+custom)}
+            aria-label="Close workout timer"
+            onClick={() => workoutDialog.current?.close()}
           >
-            Set duration
+            <X />
           </button>
-          <em>Choosing a duration resets the timer and saves your default.</em>
-        </section>
-      )}
+        </header>
+        <output>{timeLabel(workoutMs(s, now))}</output>
+        <em>{paused ? "Stopped" : "Running"} · Rest timer is separate</em>
+        <div className="shortcuts">
+          <button
+            className="primary"
+            onClick={() => adjust(paused ? "start" : "pause")}
+          >
+            {paused ? <Play /> : <Pause />}
+            {paused ? (s.stopwatch?.elapsed ? "Resume" : "Start") : "Pause"}
+          </button>
+          <button onClick={() => adjust("reset")}>
+            <RotateCcw />
+            Reset
+          </button>
+        </div>
+      </dialog>
+      <dialog
+        ref={restDialog}
+        className="timerDialog"
+        aria-label="Rest duration"
+      >
+        <header>
+          <div>
+            <h3>Rest duration</h3>
+          </div>
+          <button
+            aria-label="Close rest duration"
+            onClick={() => restDialog.current?.close()}
+          >
+            <X />
+          </button>
+        </header>
+        <div className="quickChoices">
+          {[30, 60, 90, 120, 180].map((n) => (
+            <button
+              key={n}
+              aria-pressed={seconds === n}
+              onClick={() => choose(n)}
+            >
+              {timeLabel(n * 1000)}
+            </button>
+          ))}
+        </div>
+        <label>
+          Custom seconds (1–3600)
+          <input
+            inputMode="numeric"
+            value={custom}
+            onChange={(e) => type(e.target.value)}
+          />
+        </label>
+        <button
+          disabled={!/^\d+$/.test(custom) || +custom < 1 || +custom > 3600}
+          onClick={() => choose(+custom)}
+        >
+          Set duration
+        </button>
+        <em>Resets rest time and saves your default.</em>
+      </dialog>
     </>
   );
 }
@@ -396,6 +475,7 @@ function Logger({
   finish: (s: Session) => void;
 }) {
   const [s, render] = useState(initial);
+  const [menu, selectMenu] = useState("");
   const [wide, setWide] = useState(
     () => matchMedia("(min-width: 720px)").matches,
   );
@@ -494,7 +574,9 @@ function Logger({
     if (
       action === "finish" &&
       !confirm(
-        "Finish workout? Unchecked sets stay in the record as incomplete.",
+        completed
+          ? `Finish workout with ${completed} completed work set${completed === 1 ? "" : "s"}? Unchecked sets stay incomplete.`
+          : "Finish without any completed work sets? Time and notes will be saved in History. This won’t count toward totals or records.",
       )
     )
       return;
@@ -594,7 +676,15 @@ function Logger({
         </section>
       )}
       <WorkoutTools data={data} store={store} />
-      <Clock s={s} set={(t) => edit((d) => (d.timer = t))} />
+      <Clock
+        s={s}
+        control={(action, time) =>
+          edit((d) => {
+            d.stopwatch = changeClock(d, action, time);
+          })
+        }
+        set={(t) => edit((d) => (d.timer = t))}
+      />
       {!s.blocks.length && <p>Add an exercise to log your first set.</p>}
       {s.blocks.map((b, i) => {
         const hint = data.exercises.find((e) => e.id === b.id)?.notes;
@@ -609,50 +699,55 @@ function Logger({
                     {b.group} · {b.kind}
                   </em>
                 </span>
-                <details
+                <button
+                  className="optionsToggle"
+                  aria-label={"Options for " + b.name}
+                  aria-expanded={menu === b.id}
+                  onClick={() => selectMenu(menu === b.id ? "" : b.id)}
+                >
+                  {menu === b.id ? <X /> : <MoreHorizontal />}
+                </button>
+              </article>
+              {menu === b.id && (
+                <div
+                  className="menu"
                   onClick={(e) => {
-                    if ((e.target as Element).closest("button"))
-                      e.currentTarget.open = false;
+                    if ((e.target as Element).closest("button")) selectMenu("");
                   }}
                 >
-                  <summary aria-label={"Options for " + b.name}>•••</summary>
-                  <div className="menu">
-                    {i > 0 && (
-                      <button
-                        onClick={() =>
-                          edit((d) => (d.blocks[i].linked = !b.linked))
-                        }
-                      >
-                        <Link2 />
-                        {b.linked
-                          ? "Unlink superset"
-                          : "Superset with previous"}
-                      </button>
-                    )}
-                    {i > 0 && (
-                      <button onClick={() => move(i, i - 1)}>
-                        <ArrowUp />
-                        Move up
-                      </button>
-                    )}
-                    {i < s.blocks.length - 1 && (
-                      <button onClick={() => move(i, i + 1)}>
-                        <ArrowDown />
-                        Move down
-                      </button>
-                    )}
+                  {i > 0 && (
                     <button
-                      onClick={() => {
-                        if (confirm("Remove " + b.name + " and its sets?"))
-                          move(i, -1);
-                      }}
+                      onClick={() =>
+                        edit((d) => (d.blocks[i].linked = !b.linked))
+                      }
                     >
-                      <Trash2 />
-                      Remove exercise
+                      <Link2 />
+                      {b.linked ? "Unlink superset" : "Superset with previous"}
                     </button>
-                  </div>
-                </details>
-              </article>
+                  )}
+                  {i > 0 && (
+                    <button onClick={() => move(i, i - 1)}>
+                      <ArrowUp />
+                      Move up
+                    </button>
+                  )}
+                  {i < s.blocks.length - 1 && (
+                    <button onClick={() => move(i, i + 1)}>
+                      <ArrowDown />
+                      Move down
+                    </button>
+                  )}
+                  <button
+                    onClick={() => {
+                      if (confirm("Remove " + b.name + " and its sets?"))
+                        move(i, -1);
+                    }}
+                  >
+                    <Trash2 />
+                    Remove exercise
+                  </button>
+                </div>
+              )}
               {b.target && (
                 <div className="goal">
                   Target · {targetText(b.target, data.unit)}
@@ -753,11 +848,7 @@ function Logger({
             />
           </div>
         )}
-        <button
-          disabled={!s.blocks.some((b) => b.sets.some((x) => x.completed))}
-          className="primary"
-          onClick={() => exit("finish")}
-        >
+        <button className="primary" onClick={() => exit("finish")}>
           Finish workout
         </button>
       </div>

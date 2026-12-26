@@ -1,8 +1,12 @@
-# Outlift 2.1
+# Outlift 2.2
 
 The same journal works across screen sizes. From 720 CSS pixels, dashboards and charts use two columns and the workout logger shows up to three recent sessions for each exercise. At 1,000 pixels, the six navigation buttons move to a sidebar. Resizing keeps the current workout open. Different devices and browser profiles have separate local journals. Use JSON backup and restore to transfer a journal.
 
 ## Workout tools
+
+- Tap the workout time to pause, resume or reset it. Reset clears elapsed time and leaves the clock stopped. It preserves your sets, session date and rest timer. Pauses survive reloads. Workouts started on earlier versions keep their original elapsed time.
+- Tap the rest time to set its duration. Checking a work set fills the next completely blank work set with the same values, ready to edit or confirm.
+- Finish at any time. Unchecked sets stay incomplete. A session with no completed work sets stays in History without adding a workout to your statistics.
 
 - **Workout → Plate calculator** works before and during a session. Enter the total including the bar, change the bar weight if needed and toggle available plate sizes. The result is for each side and assumes enough pairs. It never rounds to another load.
 - **Workout options** and **Settings** control automatic rest, optional sound, vibration and keeping the workout screen awake. The screen lock is released when you leave the logger. Device and browser support varies. The countdown stays accurate after locking, but alerts require a visible app.
@@ -83,7 +87,7 @@ Open the printed localhost address. In another terminal run `npm run e2e` with C
 
 ## Architecture and decisions
 
-React renders the selected mode and library. Editor.tsx keeps a library draft until Save. The Store in src/data.ts is the only IndexedDB interface. Dexie schema v7 keeps the active workout separate from the library and finished sessions. A transaction checks the revision before writing. Zod validates imports and saved data, including backups from versions 1 through 6. A temporary localStorage copy covers the interval before IndexedDB confirms a workout edit.
+React renders the selected mode and library. Editor.tsx keeps a library draft until Save. The Store in src/data.ts is the only IndexedDB interface. Dexie schema v8 keeps the active workout separate from the library and finished sessions. A transaction checks the revision before writing. Zod validates imports and saved data, including backups from versions 1 through 7. A temporary localStorage copy covers the interval before IndexedDB confirms a workout edit.
 
 Vite builds relative asset URLs for a repository subpath. Workbox caches the app files. The browser stores journal data separately in IndexedDB. Future database changes need additive, tested migrations and backward-compatible backup readers.
 

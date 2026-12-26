@@ -1,6 +1,12 @@
 import Dexie, { type Table } from "dexie";
 import { z } from "zod";
-import { target, session, resetTimer, type Session } from "./session";
+import {
+  target,
+  session,
+  resetTimer,
+  changeClock,
+  type Session,
+} from "./session";
 import { calendar } from "./calendar";
 import { seedDemo } from "./dashboard";
 
@@ -44,7 +50,7 @@ const schema = z
     app: z
       .enum(["MyGym Tracker", "Outlift"])
       .transform(() => "Outlift" as const),
-    version: z.literal(7),
+    version: z.literal(8),
     options: z.strictObject({
       autoRest: z.boolean(),
       sound: z.boolean(),
@@ -156,7 +162,7 @@ export function starter(mode: Mode): Journal {
   if (mode === "demo") plan("Demo · Full Body", [11, 6, 1, 16, 23]);
   const journal: Journal = {
     app: "Outlift",
-    version: 7,
+    version: 8,
     options: { ...preferences },
     ...structuredClone(defaults),
     weightStep: defaultStep,
@@ -222,6 +228,13 @@ export function validate(input: unknown, mode: Mode) {
     input.version === 6
   )
     input = { options: { ...preferences }, ...input, version: 7 };
+  if (
+    input &&
+    typeof input === "object" &&
+    "version" in input &&
+    input.version === 7
+  )
+    input = { ...input, version: 8 };
   const result = schema.safeParse(input);
   if (!result.success) throw Error("Invalid or unsupported Outlift backup.");
   if (result.data.mode !== mode)
@@ -288,6 +301,12 @@ export class Store {
           .table("library")
           .update("journal", { version: 7, options: preferences });
       });
+    this.db
+      .version(8)
+      .stores({ library: "" })
+      .upgrade(async (tx) => {
+        await tx.table("library").update("journal", { version: 8 });
+      });
     this.drafts = this.db.table("drafts");
     this.library = this.db.table("library");
     this.db.on("populate", () => {
@@ -342,10 +361,12 @@ export class Store {
         );
       let done: Session | null = null;
       if (!discard) {
+        const ended = Date.now();
         done = session.parse({
           ...current,
           removed: undefined,
-          ended: Date.now(),
+          ended,
+          stopwatch: changeClock(current, "pause", ended),
           timer: resetTimer,
         });
         // Append to the latest library in the same transaction as draft removal.

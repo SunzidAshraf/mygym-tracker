@@ -2,7 +2,16 @@ import "fake-indexeddb/auto";
 import { test, expect, afterEach, vi } from "vitest";
 import Dexie from "dexie";
 import { Store, validate, starter } from "./data";
-import { start, csv, newBlock, validEntry, lastSets } from "./session";
+import {
+  start,
+  csv,
+  newBlock,
+  validEntry,
+  lastSets,
+  workoutMs,
+  timeLabel,
+  changeClock,
+} from "./session";
 
 test("prefill follows the newest completed set even when a backup is reordered", () => {
   const j = starter("personal");
@@ -76,6 +85,38 @@ test("upgrade a phase one database and a phase one export", async () => {
   });
   expect(validate(original, "personal")).toEqual(await personal.read());
 });
+test("v7 active workout survives upgrade, clock changes, finish and backup", async () => {
+  const j = starter("personal");
+  const { active, ...base } = j;
+  const draft = start(j, j.routines[0]);
+  const now = Date.now();
+  draft.started = now - 6104000;
+  const old = new Dexie("mygym-personal");
+  old.version(7).stores({ library: "", drafts: "" });
+  await old.table("library").add({ ...base, version: 7 }, "journal");
+  await old.table("drafts").add(draft, "current");
+  old.close();
+  const migrated = await personal.read();
+  expect(migrated.active).toEqual(draft);
+  expect(timeLabel(workoutMs(draft, now))).toBe("1:41:44");
+  const original = draft.started;
+  draft.stopwatch = changeClock(draft, "pause", now);
+  expect(workoutMs(draft, now + 10000)).toBe(6104000);
+  draft.stopwatch = changeClock(draft, "reset", now);
+  expect(workoutMs(draft, now + 20000)).toBe(0);
+  draft.stopwatch = changeClock(draft, "start", now - 3000);
+  draft.stopwatch = changeClock(draft, "pause", now);
+  const next = { ...draft, revision: crypto.randomUUID() };
+  await personal.writeDraft(draft.revision, next);
+  const done = await personal.endWorkout(next.revision, false);
+  expect(done?.started).toBe(original);
+  expect(workoutMs(done!, now + 30000)).toBe(3000);
+  const saved = await personal.read();
+  expect(validate(JSON.parse(JSON.stringify(saved)), "personal")).toEqual(
+    saved,
+  );
+  expect(csv(saved.history)).toContain('"Workout seconds"');
+});
 test("v4 upgrade keeps history, body weights and the active draft", async () => {
   const j = starter("personal");
   const { active, weightStep, ...base } = j;
@@ -95,7 +136,7 @@ test("v4 upgrade keeps history, body weights and the active draft", async () => 
   expect(upgraded).toEqual({
     ...old,
     active: draft,
-    version: 7,
+    version: 8,
     weightStep: 2.5,
   });
   expect(validate({ ...old, active: draft }, "personal")).toEqual(upgraded);
@@ -247,7 +288,7 @@ test("reject broken references, unknown fields, wrong versions and stale writes"
   for (const changes of [
     { exercises: [] },
     { future: true },
-    { version: 8 },
+    { version: 9 },
     { weightStep: 0 },
     { routines: [...j.routines, j.routines[0]] },
   ]) {

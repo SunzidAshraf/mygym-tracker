@@ -43,6 +43,28 @@ test("version 6 import preserves active sessions, adds conservative device prefe
   };
   expect(() => validate(j, "personal")).toThrow();
 });
+test("repeating a work set preserves targets, units and partial entries", () => {
+  const j = starter("personal"),
+    s = start(j, j.routines[0]);
+  const b = s.blocks[0],
+    first = b.sets[0];
+  Object.assign(first, { first: "50", second: "12", unit: "lb" });
+  const second = { ...first, id: crypto.randomUUID(), first: "", second: "8" };
+  b.sets.push(second);
+  updateBlock(s, 0, (b) => (b.sets[0].completed = true), false, 1);
+  expect(second.first).toBe("");
+  expect(second.second).toBe("8");
+  first.completed = false;
+  second.second = "";
+  updateBlock(s, 0, (b) => (b.sets[0].completed = true), false, 2);
+  expect(second).toMatchObject({
+    first: "50",
+    second: "12",
+    unit: "lb",
+    completed: false,
+  });
+  expect(s.timer.deadline).toBeNull();
+});
 test("targets prefill without completion, undo keeps later edits and linked exercises", () => {
   const j = starter("personal"),
     r = j.routines[0];

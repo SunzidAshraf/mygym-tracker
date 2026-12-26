@@ -76,6 +76,9 @@ export const session = z
     outdoor: z.literal(true).optional(),
     started: timestamp,
     ended: timestamp.nullable(),
+    stopwatch: z
+      .strictObject({ elapsed: timestamp, since: timestamp.nullable() })
+      .optional(),
     timer: z.strictObject({
       deadline: timestamp.nullable(),
       left: z.int().min(0).max(3600000),
@@ -103,6 +106,7 @@ export const session = z
   .refine(
     (s) =>
       validRemoval(s) &&
+      (s.ended === null || s.stopwatch?.since == null) &&
       (!s.outdoor ||
         (s.ended !== null &&
           s.blocks.length === 1 &&
@@ -119,6 +123,33 @@ export const session = z
       ),
   );
 export type Session = z.infer<typeof session>;
+// Older sessions ran continuously. Keep the original calendar timestamps even after a reset.
+export function workoutMs(s: Session, now: number) {
+  const { elapsed, since } = s.stopwatch ?? { elapsed: 0, since: s.started };
+  return elapsed + (since === null ? 0 : Math.max(0, (s.ended ?? now) - since));
+}
+export function changeClock(
+  s: Session,
+  action: "pause" | "start" | "reset",
+  now: number,
+) {
+  return {
+    elapsed: action === "reset" ? 0 : workoutMs(s, now),
+    since: action === "start" ? now : null,
+  };
+}
+export function timeLabel(ms: number) {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const minutes = Math.floor(seconds / 60);
+  return (
+    (minutes >= 60
+      ? Math.floor(minutes / 60) + ":" + pad(minutes % 60)
+      : minutes) +
+    ":" +
+    pad(seconds % 60)
+  );
+}
 export const resetTimer = { deadline: null, left: 90000 };
 export function validEntry(b: Block, x: Entry) {
   const number = (v: string) =>
@@ -251,6 +282,7 @@ export function csv(history: Session[], unit: Unit = "kg") {
       "Minutes",
       "km",
       "Notes",
+      "Workout seconds",
     ],
   ];
   for (const s of history)
@@ -274,6 +306,7 @@ export function csv(history: Session[], unit: Unit = "kg") {
           b.kind === "Cardio" ? x.first : "",
           b.kind === "Cardio" ? x.second : "",
           b.notes,
+          Math.floor(workoutMs(s, s.ended!) / 1000),
         ]),
       );
   return rows.map((row) => row.map(quote).join(",")).join("\r\n");

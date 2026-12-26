@@ -237,9 +237,6 @@ html {
   .clock {
     gap: 12px;
   }
-  .clock span:first-of-type {
-    flex: 0 1 120px;
-  }
   .logger > .workoutTools {
     max-width: 640px;
   }

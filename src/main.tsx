@@ -526,7 +526,7 @@ function Preferences({
           <ArrowLeft />
         </button>
         <div>
-          <small>OUTLIFT 2.1</small>
+          <small>OUTLIFT 2.2</small>
           <h2>Settings</h2>
         </div>
       </header>

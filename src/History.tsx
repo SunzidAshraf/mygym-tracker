@@ -3,7 +3,13 @@ import { ArrowLeft, ChevronRight, Trash2 } from "lucide-react";
 import type { Journal, Store } from "./data";
 import { localDate } from "./calendar";
 import { loadText } from "./units";
-import { describe, newBlock, type Session } from "./session";
+import {
+  workoutMs,
+  timeLabel,
+  describe,
+  newBlock,
+  type Session,
+} from "./session";
 import { SetRows } from "./SetRows";
 import { ActivityLog } from "./ActivityLog";
 import { SessionMetrics } from "./Metrics";
@@ -147,7 +153,9 @@ export function History({ data, store, back, guard }: Props) {
         </>
       ) : (
         <fieldset className="logger" disabled={busy}>
-          <small>{date(current)}</small>
+          <small>
+            {date(current)} · {timeLabel(workoutMs(current, current.ended!))}
+          </small>
           {draft ? (
             <>
               <label>

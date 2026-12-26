@@ -20,7 +20,7 @@ import {
 import { activity, periodStart } from "./dashboard";
 import { dayState, localDate, offset, planned, days, dateOf } from "./calendar";
 import type { Journal, Store } from "./data";
-import { start } from "./session";
+import { start, workoutMs } from "./session";
 
 export const tabs = [
   "home",
@@ -293,7 +293,7 @@ export function Home({
                   {session.name}
                   <em>
                     {session.outdoor ? "Activity" : "Workout"} ·{" "}
-                    {Math.round((session.ended! - session.started) / 60000)} min
+                    {Math.round(workoutMs(session, session.ended!) / 60000)} min
                   </em>
                 </div>
                 <time dateTime={day}>

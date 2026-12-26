@@ -90,7 +90,12 @@ test("an invalid weight unchecks the set even after reload", async ({
     "false",
   );
   await expect(p.getByLabel("kg 1")).toHaveValue("40");
-  await expect(
-    p.getByRole("button", { name: "Finish workout" }),
-  ).toBeDisabled();
+  p.once("dialog", async (dialog) => {
+    expect(dialog.message()).toContain("without any completed work sets");
+    await dialog.accept();
+  });
+  await click(p, "Finish workout");
+  await expect(p.getByLabel("Training totals")).toContainText("0 kg");
+  await click(p, "Progress");
+  await expect(p.getByText("0 workouts")).toBeVisible();
 });
