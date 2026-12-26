@@ -60,192 +60,196 @@ export function Nutrition({ data, store }: { data: Journal; store: Store }) {
         />
       </label>
       <div role="status">{message}</div>
-      <section className="panel hydration">
-        <h3>
-          <Droplets />
-          Water
-        </h3>
-        <div className="waterRow">
-          <strong>{total / 1000} L</strong>
-          {data.waterGoal && <span>of {data.waterGoal / 1000} L</span>}
-        </div>
-        {data.waterGoal && (
-          <progress
-            aria-label="Water logged"
-            max={data.waterGoal}
-            value={total}
-          />
-        )}
-        <div className="quickChoices">
-          {[250, 500].map((n) => (
-            <button key={n} onClick={() => water(n)}>
-              + {n} ml
-            </button>
-          ))}
-        </div>
-        <label>
-          Custom water (ml)
-          <input
-            inputMode="numeric"
-            value={drink}
-            onChange={(e) => pour(e.target.value)}
-          />
-        </label>
-        <button
-          disabled={!/^\d{1,5}$/.test(drink) || +drink === 0}
-          onClick={async () => {
-            if (await water(+drink)) pour("");
-          }}
-        >
-          Add water
-        </button>
-        {drinks.length > 0 && (
+      <div className="cards nutrients">
+        <section className="panel hydration">
+          <h3>
+            <Droplets />
+            Water
+          </h3>
+          <div className="waterRow">
+            <strong>{total / 1000} L</strong>
+            {data.waterGoal && <span>of {data.waterGoal / 1000} L</span>}
+          </div>
+          {data.waterGoal && (
+            <progress
+              aria-label="Water logged"
+              max={data.waterGoal}
+              value={total}
+            />
+          )}
+          <div className="quickChoices">
+            {[250, 500].map((n) => (
+              <button key={n} onClick={() => water(n)}>
+                + {n} ml
+              </button>
+            ))}
+          </div>
+          <label>
+            Custom water (ml)
+            <input
+              inputMode="numeric"
+              value={drink}
+              onChange={(e) => pour(e.target.value)}
+            />
+          </label>
           <button
+            disabled={!/^\d{1,5}$/.test(drink) || +drink === 0}
+            onClick={async () => {
+              if (await water(+drink)) pour("");
+            }}
+          >
+            Add water
+          </button>
+          {drinks.length > 0 && (
+            <button
+              onClick={() =>
+                save({ water: { ...data.water, [date]: drinks.slice(0, -1) } })
+              }
+            >
+              Undo last {drinks.at(-1)} ml
+            </button>
+          )}
+          <label>
+            Daily water goal (L)
+            <input
+              placeholder="Optional"
+              inputMode="decimal"
+              value={goal}
+              onChange={(e) => target(e.target.value)}
+            />
+          </label>
+          <button
+            disabled={!!goal && !decimal(goal)}
             onClick={() =>
-              save({ water: { ...data.water, [date]: drinks.slice(0, -1) } })
+              save({
+                waterGoal: goal
+                  ? Math.round(Number(goal.replace(",", ".")) * 1000)
+                  : null,
+              })
             }
           >
-            Undo last {drinks.at(-1)} ml
+            {goal ? "Save water goal" : "Clear water goal"}
           </button>
-        )}
-        <label>
-          Daily water goal (L)
-          <input
-            placeholder="Optional"
-            inputMode="decimal"
-            value={goal}
-            onChange={(e) => target(e.target.value)}
-          />
-        </label>
-        <button
-          disabled={!!goal && !decimal(goal)}
-          onClick={() =>
-            save({
-              waterGoal: goal
-                ? Math.round(Number(goal.replace(",", ".")) * 1000)
-                : null,
-            })
-          }
-        >
-          {goal ? "Save water goal" : "Clear water goal"}
-        </button>
-      </section>
-      <section className="panel">
-        <h3>
-          <Utensils />
-          Food log
-        </h3>
-        <div className="waterRow">
-          <strong>{meals.reduce((sum, m) => sum + m.calories, 0)} kcal</strong>
-          <em>Logged</em>
-        </div>
-        {meals.map((m, i) => (
-          <article key={i}>
-            <span>
-              {m.name}
-              <em>{m.calories} kcal</em>
-            </span>
-            <button
-              aria-label={"Remove " + m.name}
-              onClick={() => {
-                if (confirm("Remove this food entry?"))
-                  save({
-                    meals: {
-                      ...data.meals,
-                      [date]: meals.filter((_, j) => i !== j),
-                    },
-                  });
-              }}
-            >
-              <Trash2 />
-            </button>
-          </article>
-        ))}
-        <label>
-          Food or meal
-          <input
-            maxLength={80}
-            value={name}
-            onChange={(e) => label(e.target.value)}
-          />
-        </label>
-        <label>
-          Calories (kcal)
-          <input
-            inputMode="numeric"
-            value={calories}
-            onChange={(e) => amount(e.target.value)}
-          />
-        </label>
-        <button
-          className="primary"
-          disabled={!name.trim() || !/^\d{1,6}$/.test(calories)}
-          onClick={async () => {
-            if (
-              await save({
-                meals: {
-                  ...data.meals,
-                  [date]: [
-                    ...meals,
-                    { name: name.trim(), calories: +calories },
-                  ],
-                },
-              })
-            ) {
-              label("");
-              amount("");
+        </section>
+        <section className="panel">
+          <h3>
+            <Utensils />
+            Food log
+          </h3>
+          <div className="waterRow">
+            <strong>
+              {meals.reduce((sum, m) => sum + m.calories, 0)} kcal
+            </strong>
+            <em>Logged</em>
+          </div>
+          {meals.map((m, i) => (
+            <article key={i}>
+              <span>
+                {m.name}
+                <em>{m.calories} kcal</em>
+              </span>
+              <button
+                aria-label={"Remove " + m.name}
+                onClick={() => {
+                  if (confirm("Remove this food entry?"))
+                    save({
+                      meals: {
+                        ...data.meals,
+                        [date]: meals.filter((_, j) => i !== j),
+                      },
+                    });
+                }}
+              >
+                <Trash2 />
+              </button>
+            </article>
+          ))}
+          <label>
+            Food or meal
+            <input
+              maxLength={80}
+              value={name}
+              onChange={(e) => label(e.target.value)}
+            />
+          </label>
+          <label>
+            Calories (kcal)
+            <input
+              inputMode="numeric"
+              value={calories}
+              onChange={(e) => amount(e.target.value)}
+            />
+          </label>
+          <button
+            className="primary"
+            disabled={!name.trim() || !/^\d{1,6}$/.test(calories)}
+            onClick={async () => {
+              if (
+                await save({
+                  meals: {
+                    ...data.meals,
+                    [date]: [
+                      ...meals,
+                      { name: name.trim(), calories: +calories },
+                    ],
+                  },
+                })
+              ) {
+                label("");
+                amount("");
+              }
+            }}
+          >
+            Log meal
+          </button>
+          <em>
+            These numbers reflect what you entered. Energy needs vary with
+            growth and activity.
+          </em>
+        </section>
+        <section className="panel">
+          <h3>Body mass index</h3>
+          <label>
+            Height (cm)
+            <input
+              inputMode="decimal"
+              value={height}
+              onChange={(e) => change(e.target.value)}
+            />
+          </label>
+          <button
+            disabled={
+              !!height &&
+              (!decimal(height) || Number(height.replace(",", ".")) > 300)
             }
-          }}
-        >
-          Log meal
-        </button>
-        <em>
-          These numbers reflect what you entered. Energy needs vary with growth
-          and activity.
-        </em>
-      </section>
-      <section className="panel">
-        <h3>Body mass index</h3>
-        <label>
-          Height (cm)
-          <input
-            inputMode="decimal"
-            value={height}
-            onChange={(e) => change(e.target.value)}
-          />
-        </label>
-        <button
-          disabled={
-            !!height &&
-            (!decimal(height) || Number(height.replace(",", ".")) > 300)
-          }
-          onClick={() =>
-            save({ height: height ? Number(height.replace(",", ".")) : null })
-          }
-        >
-          {height ? "Save height" : "Clear height"}
-        </button>
-        {!last ? (
+            onClick={() =>
+              save({ height: height ? Number(height.replace(",", ".")) : null })
+            }
+          >
+            {height ? "Save height" : "Clear height"}
+          </button>
+          {!last ? (
+            <p>
+              Add a weight in Progress → Body weight for this date or earlier.
+            </p>
+          ) : (
+            data.height && (
+              <>
+                <h2>BMI {bmi(data.weights[last], data.height)}</h2>
+                <em>
+                  Based on {displayWeight(data.weights[last], data.unit)}{" "}
+                  {data.unit} on {last} and your saved height.
+                </em>
+              </>
+            )
+          )}
           <p>
-            Add a weight in Progress → Body weight for this date or earlier.
+            For teens, BMI is interpreted using age and sex on a growth chart. A
+            health professional can help interpret it alongside growth and
+            training.
           </p>
-        ) : (
-          data.height && (
-            <>
-              <h2>BMI {bmi(data.weights[last], data.height)}</h2>
-              <em>
-                Based on {displayWeight(data.weights[last], data.unit)}{" "}
-                {data.unit} on {last} and your saved height.
-              </em>
-            </>
-          )
-        )}
-        <p>
-          For teens, BMI is interpreted using age and sex on a growth chart. A
-          health professional can help interpret it alongside growth and
-          training.
-        </p>
-      </section>
+        </section>
+      </div>
     </fieldset>
   );
 }

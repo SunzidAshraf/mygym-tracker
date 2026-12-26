@@ -130,18 +130,20 @@ export function History({ data, store, back, guard }: Props) {
                 : "Your finished workouts will appear here."}
             </p>
           )}
-          {rows.map((s) => (
-            <button className="row" key={s.id} onClick={() => select(s.id)}>
-              <span>
-                {s.name}
-                <em>
-                  {s.outdoor ? "Activity · " : ""}
-                  {date(s)}
-                </em>
-              </span>
-              <ChevronRight />
-            </button>
-          ))}
+          <div className="cards">
+            {rows.map((s) => (
+              <button className="row" key={s.id} onClick={() => select(s.id)}>
+                <span>
+                  {s.name}
+                  <em>
+                    {s.outdoor ? "Activity · " : ""}
+                    {date(s)}
+                  </em>
+                </span>
+                <ChevronRight />
+              </button>
+            ))}
+          </div>
         </>
       ) : (
         <fieldset className="logger" disabled={busy}>
@@ -196,78 +198,80 @@ export function History({ data, store, back, guard }: Props) {
               )}
             </>
           )}
-          {current.blocks.map((b, i) => {
-            const old = previous?.blocks.find(
-              (x) => x.id === b.id && x.kind === b.kind,
-            );
-            return (
-              <section key={b.id} className="block">
-                {b.linked && <small>SUPERSET</small>}
-                <h3>{b.name}</h3>
-                {draft ? (
-                  <>
-                    <SetRows
-                      weightStep={data.weightStep}
-                      block={b}
-                      previous={old?.sets.filter((x) => x.completed) ?? []}
-                      change={(fn) => change((s) => fn(s.blocks[i]))}
-                    />
-                    <textarea
-                      aria-label={b.name + " notes"}
-                      value={b.notes}
-                      maxLength={3000}
-                      onChange={(e) =>
-                        change((s) => (s.blocks[i].notes = e.target.value))
-                      }
-                    />
-                    <button
-                      onClick={() => {
-                        if (confirm("Remove exercise from this session?"))
-                          change((s) => {
-                            s.blocks.splice(i, 1);
-                            if (s.blocks[i]) s.blocks[i].linked = false;
-                          });
-                      }}
-                    >
-                      Remove exercise
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <div className={compare && previous ? "compare" : ""}>
-                      {[b, ...(compare && previous ? [old] : [])].map(
-                        (block, k) => (
-                          <div key={k}>
-                            {compare && previous && (
-                              <em>{k ? "Previous" : "Selected"}</em>
-                            )}
-                            {block ? (
-                              block.sets.map((x) => (
-                                <p key={x.id}>
-                                  {x.completed
-                                    ? describe(block, x, data.unit)
-                                    : "Incomplete · " +
-                                      ((block.kind === "Cardio"
-                                        ? x.first
-                                        : loadText(x, data.unit)) || "–") +
-                                      " / " +
-                                      (x.second || "–")}
-                                  {x.type === "Work" ? "" : " · " + x.type}
-                                </p>
-                              ))
-                            ) : (
-                              <p>Not performed</p>
-                            )}
-                            {block?.notes && <p>{block.notes}</p>}
-                          </div>
-                        ),
-                      )}
-                    </div>
-                  </>
-                )}
-              </section>
-            );
-          })}
+          <div className={draft || compare ? "" : "cards"}>
+            {current.blocks.map((b, i) => {
+              const old = previous?.blocks.find(
+                (x) => x.id === b.id && x.kind === b.kind,
+              );
+              return (
+                <section key={b.id} className="block">
+                  {b.linked && <small>SUPERSET</small>}
+                  <h3>{b.name}</h3>
+                  {draft ? (
+                    <>
+                      <SetRows
+                        weightStep={data.weightStep}
+                        block={b}
+                        previous={old?.sets.filter((x) => x.completed) ?? []}
+                        change={(fn) => change((s) => fn(s.blocks[i]))}
+                      />
+                      <textarea
+                        aria-label={b.name + " notes"}
+                        value={b.notes}
+                        maxLength={3000}
+                        onChange={(e) =>
+                          change((s) => (s.blocks[i].notes = e.target.value))
+                        }
+                      />
+                      <button
+                        onClick={() => {
+                          if (confirm("Remove exercise from this session?"))
+                            change((s) => {
+                              s.blocks.splice(i, 1);
+                              if (s.blocks[i]) s.blocks[i].linked = false;
+                            });
+                        }}
+                      >
+                        Remove exercise
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <div className={compare && previous ? "compare" : ""}>
+                        {[b, ...(compare && previous ? [old] : [])].map(
+                          (block, k) => (
+                            <div key={k}>
+                              {compare && previous && (
+                                <em>{k ? "Previous" : "Selected"}</em>
+                              )}
+                              {block ? (
+                                block.sets.map((x) => (
+                                  <p key={x.id}>
+                                    {x.completed
+                                      ? describe(block, x, data.unit)
+                                      : "Incomplete · " +
+                                        ((block.kind === "Cardio"
+                                          ? x.first
+                                          : loadText(x, data.unit)) || "–") +
+                                        " / " +
+                                        (x.second || "–")}
+                                    {x.type === "Work" ? "" : " · " + x.type}
+                                  </p>
+                                ))
+                              ) : (
+                                <p>Not performed</p>
+                              )}
+                              {block?.notes && <p>{block.notes}</p>}
+                            </div>
+                          ),
+                        )}
+                      </div>
+                    </>
+                  )}
+                </section>
+              );
+            })}
+          </div>
           {draft ? (
             <>
               {!current.outdoor && available.length > 0 && (

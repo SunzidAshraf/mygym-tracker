@@ -1,0 +1,357 @@
+/* The phone keeps the original single column and bottom navigation. */
+.recentWorkouts,
+.bottom .outlift,
+.brand h2,
+.exerciseHistory {
+  display: none;
+}
+main.withNav {
+  padding-top: max(24px, env(safe-area-inset-top));
+  padding-inline: max(18px, env(safe-area-inset-left))
+    max(18px, env(safe-area-inset-right));
+}
+input,
+select,
+textarea,
+.cards > *,
+.dashboard > * {
+  min-width: 0;
+}
+button,
+.panel,
+.compare > div {
+  overflow-wrap: anywhere;
+}
+input[type="date"] {
+  max-width: 100%;
+  -webkit-appearance: none;
+}
+html {
+  scroll-padding-block: 80px 170px;
+}
+@media (hover: hover) {
+  button:not(:disabled):not(.primary):hover,
+  .workoutTools summary:hover {
+    background-color: var(--tint);
+    color: var(--accent);
+  }
+  button.primary:hover {
+    filter: brightness(0.94);
+  }
+}
+/* Use two columns wherever a pair of touch-friendly cards fits. */
+@media (min-width: 720px) {
+  main.withNav {
+    --gutter: clamp(20px, 2.6vw, 40px);
+    --gap: clamp(16px, 1.6vw, 24px);
+    max-width: 1160px;
+    padding-inline: max(var(--gutter), env(safe-area-inset-left))
+      max(var(--gutter), env(safe-area-inset-right));
+  }
+  main[data-view="editor"],
+  main[data-view="settings"] {
+    max-width: 800px;
+  }
+  nav.bottom {
+    max-width: 760px;
+  }
+  .cards,
+  .dashboard {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--gap);
+    margin: 18px 0;
+  }
+  .cards > *,
+  .dashboard > *,
+  .calendarDays .day.row {
+    margin: 0;
+  }
+  .dashboard .today {
+    grid-area: 1 / 1 / 3 / 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .dashboard .today .bell {
+    top: 6%;
+    width: 48%;
+    right: -1%;
+  }
+  .dashboard .today h2 {
+    font-size: clamp(32px, 3vw, 46px);
+    margin-top: 26px;
+  }
+  .dashboard .today button {
+    margin-top: auto;
+  }
+  .dashboard .today p {
+    margin-bottom: 28px;
+  }
+  .dashboard .lastWorkout {
+    display: none;
+  }
+  .dashboard .recentWorkouts {
+    display: block;
+  }
+  .dashboard .recentWorkouts h3 {
+    margin: 0;
+  }
+  .dashboard .recentWorkouts .heading {
+    margin-bottom: 12px;
+  }
+  .dashboard .week span {
+    width: clamp(32px, 4.6vw, 40px);
+  }
+  .dashboard .today p,
+  .dashboard .today h2 {
+    max-width: 56%;
+  }
+  .dashboard .stats {
+    align-items: stretch;
+  }
+  .dashboard .stats .panel {
+    padding: 16px;
+  }
+  .dashboard .week {
+    margin-top: 20px;
+  }
+  .cards {
+    gap: 14px;
+  }
+  .cards > .row {
+    height: 100%;
+  }
+  .charts,
+  .nutrients,
+  .workoutStart {
+    gap: var(--gap);
+    align-items: start;
+  }
+  .charts > .summaryGrid,
+  .charts > em {
+    grid-column: 1/-1;
+  }
+  .summaryGrid {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    padding: 22px;
+  }
+  .charts em {
+    white-space: normal;
+  }
+  .charts .heading select {
+    max-width: 53%;
+    text-overflow: ellipsis;
+  }
+  .charts > .panel {
+    min-width: 0;
+  }
+  .workoutStart > section,
+  .template label {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    border-radius: 18px;
+    padding: 0 16px;
+  }
+  .workoutStart > div > :first-child {
+    margin-top: 0;
+  }
+  .workoutStart summary {
+    font-size: 13px;
+  }
+  .calendarDays {
+    align-items: start;
+  }
+  .calendarDays .row {
+    min-height: 82px;
+  }
+  .nutrients .hydration {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .nutrients > section:nth-child(2) {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .food > label,
+  main[data-view="history"] > label {
+    display: block;
+    max-width: 360px;
+  }
+  .exercisePair {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(235px, 1fr);
+    gap: var(--gap);
+    margin: 12px 0 22px;
+    align-items: start;
+  }
+  .exercisePair > * {
+    min-width: 0;
+    margin: 0;
+  }
+  .exercisePair .block {
+    padding: 18px;
+  }
+  .exerciseHistory {
+    display: block;
+    max-height: min(460px, 55vh);
+    overflow: auto;
+  }
+  .exerciseHistory > div {
+    padding: 14px 0 4px;
+    border-top: 1px solid var(--border);
+  }
+  .exerciseHistory small {
+    letter-spacing: 1px;
+  }
+  .pastSet {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 10px 0;
+    font-variant-numeric: tabular-nums;
+    font-size: 14px;
+  }
+  .pastSet span:first-child {
+    color: var(--muted);
+  }
+  .pastSet span:last-child {
+    text-align: right;
+  }
+  .logger .dock {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .logger .dock > * {
+    flex: 1 1 200px;
+  }
+  .logger .dock .undo {
+    flex-basis: 100%;
+  }
+  .logger .dock .primary {
+    margin-left: auto;
+    max-width: 340px;
+  }
+  .clock {
+    gap: 12px;
+  }
+  .clock span:first-of-type {
+    flex: 0 1 120px;
+  }
+  .logger > .workoutTools {
+    max-width: 640px;
+  }
+}
+/* The same six buttons move to a vertical rail on wide screens.
+   Center content in the remaining space, including on ultrawide displays. */
+@media (min-width: 1000px) {
+  #root {
+    --rail: clamp(194px, 17vw, 248px);
+  }
+  main.withNav {
+    position: relative;
+    left: calc(var(--rail) / 2);
+    width: calc(100% - var(--rail));
+    padding-block: max(32px, env(safe-area-inset-top))
+      max(44px, env(safe-area-inset-bottom));
+  }
+  nav.bottom {
+    inset: 0 auto 0 0;
+    width: var(--rail);
+    margin: 0;
+    grid-template-columns: 1fr;
+    align-content: start;
+    padding: max(26px, env(safe-area-inset-top)) 14px
+      max(20px, env(safe-area-inset-bottom))
+      max(14px, env(safe-area-inset-left));
+    gap: 6px;
+    overflow: auto;
+    border: 0;
+    border-right: 1px solid var(--border);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  nav.bottom button {
+    min-height: 52px;
+    flex-direction: row;
+    gap: 14px;
+    justify-content: flex-start;
+    padding: 12px 16px;
+    font-size: 16px;
+    border-radius: 12px;
+  }
+  .bottom .outlift {
+    display: flex;
+    padding: 4px 10px 26px;
+  }
+  .brand h2 {
+    display: block;
+  }
+  .brand .outlift {
+    display: none;
+  }
+  .withNav .dock {
+    bottom: 0;
+    padding: 12px 0 max(12px, env(safe-area-inset-bottom));
+  }
+  .dashboard .today {
+    padding: 28px;
+  }
+  .dashboard .today .bell {
+    width: 44%;
+    top: 3%;
+  }
+  .charts .panel,
+  .dashboard > .panel {
+    padding: 22px;
+  }
+  html {
+    scroll-padding-bottom: 100px;
+  }
+}
+@media (min-width: 1320px) {
+  .libraryRows {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+/* Keep controls accessible in a short landscape viewport or with a keyboard open. */
+@media (max-height: 520px) {
+  .withNav .dock,
+  .clock {
+    position: static;
+  }
+  .welcome .hero strong {
+    position: static;
+  }
+  .welcome .hero .bell {
+    max-height: 42vh;
+  }
+  .exerciseHistory {
+    max-height: 290px;
+  }
+}
+@media (max-height: 520px) and (max-width: 999px) {
+  nav.bottom {
+    padding: 4px max(6px, env(safe-area-inset-right))
+      calc(4px + env(safe-area-inset-bottom))
+      max(6px, env(safe-area-inset-left));
+    max-width: none;
+  }
+  nav.bottom button {
+    flex-direction: row;
+    font-size: 12px;
+    min-height: 44px;
+  }
+  nav.bottom button svg {
+    width: 18px;
+  }
+}
+@media (max-height: 520px) and (max-width: 639px) {
+  nav.bottom button {
+    flex-direction: column;
+    font-size: 10px;
+    gap: 1px;
+  }
+}

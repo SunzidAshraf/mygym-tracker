@@ -1,4 +1,6 @@
-# Outlift 2.0
+# Outlift 2.1
+
+The same journal works across screen sizes. From 720 CSS pixels, dashboards and charts use two columns and the workout logger shows up to three recent sessions for each exercise. At 1,000 pixels, the six navigation buttons move to a sidebar. Resizing keeps the current workout open. Different devices and browser profiles have separate local journals. Use JSON backup and restore to transfer a journal.
 
 ## Workout tools
 
@@ -12,6 +14,9 @@ A personal Android-friendly gym journal for training with one hand and unreliabl
 ## Live demo
 
 [Open Outlift on GitHub Pages](https://sunzidashraf.github.io/mygym-tracker/). Run the local production preview below and choose **Explore demo** to try an isolated sample library and workout history. Switch modes in Settings. Both modes persist on this device.
+
+<img src="docs/desktop.png" width="720" alt="Desktop dashboard with sidebar, recent sessions and personal records">
+<img src="docs/tablet.png" width="405" alt="Two-column progress charts on a tablet">
 
 <img src="docs/welcome.png" width="240" alt="Welcome and mode choice"> <img src="docs/library.png" width="240" alt="Four starter routines"> <img src="docs/workout.png" width="240" alt="Offline set logging using test data">
 

@@ -228,7 +228,12 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
   }
   return (
     <WeightUnit.Provider value={data.unit}>
-      <main className="withNav">
+      <main
+        className="withNav"
+        data-view={
+          settings ? "settings" : draft || creating ? "editor" : screen
+        }
+      >
         <RestAlerts active={data.active} options={data.options} />
         {copy && (
           <section className="panel" role="alert">
@@ -372,35 +377,37 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
               </button>
             </header>
             {archived && <h3>Archived</h3>}
-            {rows.map((x) => {
-              const names =
-                "items" in x
-                  ? x.items
-                      .map((id) => data.exercises.find((e) => e.id === id)!)
-                      .filter((e) => !e.archived)
-                      .map((e) => e.name)
-                  : [];
-              return (
-                <button
-                  className="row"
-                  key={x.id}
-                  onClick={() => edit({ base: data, item: x })}
-                >
-                  <b>{routine ? <Layers /> : <Dumbbell />}</b>
-                  <span>
-                    {x.name}
-                    <em>
-                      {"group" in x
-                        ? x.group + " · " + x.kind
-                        : names.length +
-                          " exercises · " +
-                          (names.join(", ") || "Add exercises")}
-                    </em>
-                  </span>
-                  <ChevronRight />
-                </button>
-              );
-            })}
+            <div className="cards libraryRows">
+              {rows.map((x) => {
+                const names =
+                  "items" in x
+                    ? x.items
+                        .map((id) => data.exercises.find((e) => e.id === id)!)
+                        .filter((e) => !e.archived)
+                        .map((e) => e.name)
+                    : [];
+                return (
+                  <button
+                    className="row"
+                    key={x.id}
+                    onClick={() => edit({ base: data, item: x })}
+                  >
+                    <b>{routine ? <Layers /> : <Dumbbell />}</b>
+                    <span>
+                      {x.name}
+                      <em>
+                        {"group" in x
+                          ? x.group + " · " + x.kind
+                          : names.length +
+                            " exercises · " +
+                            (names.join(", ") || "Add exercises")}
+                      </em>
+                    </span>
+                    <ChevronRight />
+                  </button>
+                );
+              })}
+            </div>
             {!rows.length && (
               <p>
                 {query
@@ -519,7 +526,7 @@ function Preferences({
           <ArrowLeft />
         </button>
         <div>
-          <small>OUTLIFT 2.0</small>
+          <small>OUTLIFT 2.1</small>
           <h2>Settings</h2>
         </div>
       </header>
@@ -661,7 +668,7 @@ function Preferences({
               install = undefined;
             } else
               alert(
-                "In Android Chrome, open the browser menu and choose Add to Home screen. If unavailable, check whether Outlift is already installed.",
+                "On iPhone or iPad, use Share → Add to Home Screen in Safari. On Android or desktop, look for Install or Add to Home screen in the browser menu. If unavailable, open Outlift from a bookmark.",
               );
           }}
         >
@@ -679,3 +686,4 @@ import "./dashboard.css";
 import "./polish.css";
 import "./theme.css";
 import "./training.css";
+import "./responsive.css";

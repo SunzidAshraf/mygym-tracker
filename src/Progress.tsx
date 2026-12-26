@@ -309,137 +309,141 @@ export function Progress({ data, store }: Props) {
       {tab === "Body weight" ? (
         <Weight data={data} store={store} from={from} today={today} />
       ) : tab === "PRs" ? (
-        <Records history={data.history} from={from} today={today} />
+        <div className="cards charts">
+          <Records history={data.history} from={from} today={today} />
+        </div>
       ) : (
         <>
-          <Metrics sessions={rows.map((r) => r.session)} />
-          {cardio.length > 0 && (
-            <section className="panel trend">
-              <div className="heading">
-                <h3>Activities</h3>
-                <select
-                  aria-label="Activity trend"
-                  value={selected}
-                  onChange={(e) => chooseSport(e.target.value)}
-                >
-                  <option value="">All cardio</option>
-                  {sports.map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
-              </div>
-              <Plot
-                key={range + selected + cardio.length}
-                units="min"
-                points={cardioPoints}
-              />
-            </section>
-          )}
-          {gymRows.length > 0 && (
-            <section className="panel trend">
-              <div className="heading">
-                <h3>Session trend</h3>
-                <select
-                  aria-label="Trend metric"
-                  value={measure}
-                  onChange={(e) => metric(e.target.value as typeof measure)}
-                >
-                  <option value="volume">Volume</option>
-                  <option value="reps">Reps</option>
-                  <option value="sets">Sets</option>
-                </select>
-              </div>
-              <Plot
-                key={range + measure + rows.length}
-                units={measure === "volume" ? data.unit : measure}
-                points={gymRows.map((r) => {
-                  const value = totals([r.session])[measure];
-                  return [
-                    r.day,
-                    measure === "volume"
-                      ? displayWeight(value, data.unit)
-                      : value,
-                  ];
-                })}
-              />
-            </section>
-          )}
-          <section className="panel">
-            <div className="heading">
-              <h3>{rows.length} workouts</h3>
-              <select
-                aria-label="Group workouts"
-                value={unit}
-                onChange={(e) => group(e.target.value as typeof unit)}
-              >
-                <option value="Week">Weekly</option>
-                <option value="Month">Monthly</option>
-              </select>
-            </div>
-            {rows.length ? (
-              <Bars items={periods.reverse()} />
-            ) : (
-              <p>Finish a workout with a work set to see your activity.</p>
+          <div className="cards charts">
+            <Metrics sessions={rows.map((r) => r.session)} />
+            {cardio.length > 0 && (
+              <section className="panel trend">
+                <div className="heading">
+                  <h3>Activities</h3>
+                  <select
+                    aria-label="Activity trend"
+                    value={selected}
+                    onChange={(e) => chooseSport(e.target.value)}
+                  >
+                    <option value="">All cardio</option>
+                    {sports.map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
+                  </select>
+                </div>
+                <Plot
+                  key={range + selected + cardio.length}
+                  units="min"
+                  points={cardioPoints}
+                />
+              </section>
             )}
-          </section>
-          {(gymRows.length > 0 || !rows.length) && (
-            <>
-              <section className="panel">
-                <h3>Strength trend</h3>
-                {names.size ? (
-                  <>
-                    <select
-                      aria-label="Exercise trend"
-                      value={current}
-                      onChange={(e) => pick(e.target.value)}
-                    >
-                      {[...names].map(([key, name]) => (
-                        <option key={key} value={key}>
-                          {name}
-                        </option>
-                      ))}
-                    </select>
-                    <nav>
-                      <button
-                        aria-pressed={!estimate}
-                        onClick={() => setEstimate(false)}
-                      >
-                        Working {data.unit}
-                      </button>
-                      <button
-                        aria-pressed={estimate}
-                        onClick={() => setEstimate(true)}
-                      >
-                        Est. 1RM
-                      </button>
-                    </nav>
-                    <em>
-                      {estimate
-                        ? "Single reps use the logged weight. Sets of 2–12 use Epley."
-                        : "Weight per completed work set, in order"}
-                    </em>
-                    <Plot
-                      key={range + current + estimate}
-                      points={points}
-                      units={data.unit}
-                    />
-                  </>
-                ) : (
-                  <p>Log a weighted exercise to see your working weights.</p>
-                )}
+            {gymRows.length > 0 && (
+              <section className="panel trend">
+                <div className="heading">
+                  <h3>Session trend</h3>
+                  <select
+                    aria-label="Trend metric"
+                    value={measure}
+                    onChange={(e) => metric(e.target.value as typeof measure)}
+                  >
+                    <option value="volume">Volume</option>
+                    <option value="reps">Reps</option>
+                    <option value="sets">Sets</option>
+                  </select>
+                </div>
+                <Plot
+                  key={range + measure + rows.length}
+                  units={measure === "volume" ? data.unit : measure}
+                  points={gymRows.map((r) => {
+                    const value = totals([r.session])[measure];
+                    return [
+                      r.day,
+                      measure === "volume"
+                        ? displayWeight(value, data.unit)
+                        : value,
+                    ];
+                  })}
+                />
               </section>
-              <section className="panel">
-                <h3>Sets by muscle group</h3>
-                <MuscleChart groups={groups} />
-                {!groups.length && <p>No work sets in this range.</p>}
-                <em>Warm-ups and incomplete sets excluded.</em>
-              </section>
-              <em>
-                Volume uses the load entered per set. Est. 1RM is a projection,
-                not a target.
-              </em>
-            </>
-          )}
+            )}
+            <section className="panel">
+              <div className="heading">
+                <h3>{rows.length} workouts</h3>
+                <select
+                  aria-label="Group workouts"
+                  value={unit}
+                  onChange={(e) => group(e.target.value as typeof unit)}
+                >
+                  <option value="Week">Weekly</option>
+                  <option value="Month">Monthly</option>
+                </select>
+              </div>
+              {rows.length ? (
+                <Bars items={periods.reverse()} />
+              ) : (
+                <p>Finish a workout with a work set to see your activity.</p>
+              )}
+            </section>
+            {(gymRows.length > 0 || !rows.length) && (
+              <>
+                <section className="panel">
+                  <h3>Strength trend</h3>
+                  {names.size ? (
+                    <>
+                      <select
+                        aria-label="Exercise trend"
+                        value={current}
+                        onChange={(e) => pick(e.target.value)}
+                      >
+                        {[...names].map(([key, name]) => (
+                          <option key={key} value={key}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+                      <nav>
+                        <button
+                          aria-pressed={!estimate}
+                          onClick={() => setEstimate(false)}
+                        >
+                          Working {data.unit}
+                        </button>
+                        <button
+                          aria-pressed={estimate}
+                          onClick={() => setEstimate(true)}
+                        >
+                          Est. 1RM
+                        </button>
+                      </nav>
+                      <em>
+                        {estimate
+                          ? "Single reps use the logged weight. Sets of 2–12 use Epley."
+                          : "Weight per completed work set, in order"}
+                      </em>
+                      <Plot
+                        key={range + current + estimate}
+                        points={points}
+                        units={data.unit}
+                      />
+                    </>
+                  ) : (
+                    <p>Log a weighted exercise to see your working weights.</p>
+                  )}
+                </section>
+                <section className="panel">
+                  <h3>Sets by muscle group</h3>
+                  <MuscleChart groups={groups} />
+                  {!groups.length && <p>No work sets in this range.</p>}
+                  <em>Warm-ups and incomplete sets excluded.</em>
+                </section>
+                <em>
+                  Volume uses the load entered per set. Est. 1RM is a
+                  projection, not a target.
+                </em>
+              </>
+            )}
+          </div>
         </>
       )}
     </>
@@ -499,54 +503,56 @@ function Weight({
   }
   return (
     <fieldset disabled={busy} className="logger">
-      <section className="panel">
-        <h3>Body weight · optional</h3>
-        <label>
-          Entry date
-          <input
-            type="date"
-            max={today}
-            value={date}
-            onChange={(e) => choose(e.target.value)}
-          />
-        </label>
-        <label>
-          Weight in {data.unit}
-          <input
-            inputMode="decimal"
-            value={kg}
-            placeholder={String(
-              data.weights[date]
-                ? displayWeight(data.weights[date], data.unit)
-                : data.unit,
-            )}
-            onChange={(e) => type(e.target.value)}
-          />
-        </label>
-        <button className="primary" onClick={() => save(date)}>
-          Save weight
-        </button>
-        <em role="status">{message}</em>
-      </section>
-      <section className="panel">
-        <h3>Weight log</h3>
-        <Plot key={from + points.length} points={points} units={data.unit} />
-        <div className="scroll">
-          {[...points].reverse().map(([key, value]) => (
-            <article key={key}>
-              <span>
-                {key} · {value} {data.unit}
-              </span>
-              <button
-                aria-label={"Delete " + key}
-                onClick={() => save(key, true)}
-              >
-                <Trash2 />
-              </button>
-            </article>
-          ))}
-        </div>
-      </section>
+      <div className="cards charts">
+        <section className="panel">
+          <h3>Body weight · optional</h3>
+          <label>
+            Entry date
+            <input
+              type="date"
+              max={today}
+              value={date}
+              onChange={(e) => choose(e.target.value)}
+            />
+          </label>
+          <label>
+            Weight in {data.unit}
+            <input
+              inputMode="decimal"
+              value={kg}
+              placeholder={String(
+                data.weights[date]
+                  ? displayWeight(data.weights[date], data.unit)
+                  : data.unit,
+              )}
+              onChange={(e) => type(e.target.value)}
+            />
+          </label>
+          <button className="primary" onClick={() => save(date)}>
+            Save weight
+          </button>
+          <em role="status">{message}</em>
+        </section>
+        <section className="panel">
+          <h3>Weight log</h3>
+          <Plot key={from + points.length} points={points} units={data.unit} />
+          <div className="scroll">
+            {[...points].reverse().map(([key, value]) => (
+              <article key={key}>
+                <span>
+                  {key} · {value} {data.unit}
+                </span>
+                <button
+                  aria-label={"Delete " + key}
+                  onClick={() => save(key, true)}
+                >
+                  <Trash2 />
+                </button>
+              </article>
+            ))}
+          </div>
+        </section>
+      </div>
     </fieldset>
   );
 }

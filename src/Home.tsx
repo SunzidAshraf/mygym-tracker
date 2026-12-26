@@ -40,6 +40,7 @@ export function Bottom({
 }) {
   return (
     <nav aria-label="Main" className="bottom">
+      <Logo />
       {tabs.map((tab, i) => {
         const Icon = [
           House,
@@ -148,6 +149,7 @@ export function Home({
       <header className="brand">
         <div>
           <Logo />
+          <h2>Home</h2>
         </div>
         <button aria-label="Library" onClick={() => go("library")}>
           <BookOpen />
@@ -164,126 +166,160 @@ export function Home({
           <ChevronRight />
         </button>
       )}
-      <section className="today">
-        <small>
-          {dateOf(today)
-            .toLocaleDateString("en", {
-              weekday: "long",
-              month: "short",
-              day: "numeric",
-            })
-            .toUpperCase()}
-        </small>
-        <DumbbellArt />
-        <h2>
-          {data.active
-            ? "In session"
-            : completed
-              ? "Workout done"
-              : plan
-                ? "Gym day"
-                : "Rest day"}
-        </h2>
-        <p>
-          {data.active?.name ??
-            (plan && !routine
-              ? "Routine archived"
-              : (routine?.name ??
-                (completed ? "Extra session" : "No routine planned")))}
-        </p>
-        <button className="primary" disabled={starting} onClick={launch}>
-          {data.active
-            ? "Resume workout"
-            : quickStart
-              ? "Start today’s routine"
-              : "Start workout"}
-          <ArrowRight />
-        </button>
-        {error && <p role="alert">{error}</p>}
-      </section>
-      <div className="panel">
-        <div className="heading">
-          <h3>This week</h3>
-          <em>
-            Streak · {run} {run === 1 ? "day" : "days"}
-          </em>
-          <button aria-label="Open calendar" onClick={() => go("schedule")}>
-            <ChevronRight />
-          </button>
-        </div>
-        <div className="week">
-          {days.map((day, i) => {
-            const key = offset(week, i),
-              state = dayState(data, key, today);
-            return (
-              <div
-                key={day}
-                aria-label={
-                  day +
-                  " " +
-                  state +
-                  (outdoorDays.has(key) ? " · Activity logged" : "")
-                }
-                data-sport={outdoorDays.has(key) || undefined}
-                className={state + (key === today ? " now" : "")}
-              >
-                <em>{day.slice(0, 3)}</em>
-                <span>
-                  {state === "Completed" ? (
-                    <Check size={16} />
-                  ) : (
-                    Number(key.slice(-2))
-                  )}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-      <div className="stats">
-        <section className="panel">
-          <small>TOTAL WORKOUTS</small>
-          <h2>{rows.length}</h2>
-        </section>
-        <section className="panel">
+      <div className="dashboard">
+        <section className="today">
           <small>
-            GYM DAYS ·{" "}
             {dateOf(today)
-              .toLocaleDateString("en", { month: "short" })
+              .toLocaleDateString("en", {
+                weekday: "long",
+                month: "short",
+                day: "numeric",
+              })
               .toUpperCase()}
           </small>
-          <h2>{month.size}</h2>
-        </section>
-      </div>
-      <button className="row" onClick={() => go("history")}>
-        <b>
-          <History />
-        </b>
-        <span>
-          {last ? last.session.name : "Workout history"}
-          <em>
-            {last
-              ? (last.session.outdoor
-                  ? "Last activity · "
-                  : "Last workout · ") + dateOf(last.day).toLocaleDateString()
-              : "Finished sessions appear here"}
-          </em>
-        </span>
-        <ChevronRight />
-      </button>
-      <div className="panel">
-        <h3>
-          <Trophy size={18} /> Latest PRs
-        </h3>
-        {latest.length ? (
-          <Timeline events={latest} />
-        ) : (
+          <DumbbellArt />
+          <h2>
+            {data.active
+              ? "In session"
+              : completed
+                ? "Workout done"
+                : plan
+                  ? "Gym day"
+                  : "Rest day"}
+          </h2>
           <p>
-            {rows.length
-              ? "First results set your baselines. Improvements appear here."
-              : "Your first workout will set a baseline."}
+            {data.active?.name ??
+              (plan && !routine
+                ? "Routine archived"
+                : (routine?.name ??
+                  (completed ? "Extra session" : "No routine planned")))}
           </p>
-        )}
+          <button className="primary" disabled={starting} onClick={launch}>
+            {data.active
+              ? "Resume workout"
+              : quickStart
+                ? "Start today’s routine"
+                : "Start workout"}
+            <ArrowRight />
+          </button>
+          {error && <p role="alert">{error}</p>}
+        </section>
+        <div className="panel">
+          <div className="heading">
+            <h3>This week</h3>
+            <em>
+              Streak · {run} {run === 1 ? "day" : "days"}
+            </em>
+            <button aria-label="Open calendar" onClick={() => go("schedule")}>
+              <ChevronRight />
+            </button>
+          </div>
+          <div className="week">
+            {days.map((day, i) => {
+              const key = offset(week, i),
+                state = dayState(data, key, today);
+              return (
+                <div
+                  key={day}
+                  aria-label={
+                    day +
+                    " " +
+                    state +
+                    (outdoorDays.has(key) ? " · Activity logged" : "")
+                  }
+                  data-sport={outdoorDays.has(key) || undefined}
+                  className={state + (key === today ? " now" : "")}
+                >
+                  <em>{day.slice(0, 3)}</em>
+                  <span>
+                    {state === "Completed" ? (
+                      <Check size={16} />
+                    ) : (
+                      Number(key.slice(-2))
+                    )}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        <div className="stats">
+          <section className="panel">
+            <small>TOTAL WORKOUTS</small>
+            <h2>{rows.length}</h2>
+          </section>
+          <section className="panel">
+            <small>
+              GYM DAYS ·{" "}
+              {dateOf(today)
+                .toLocaleDateString("en", { month: "short" })
+                .toUpperCase()}
+            </small>
+            <h2>{month.size}</h2>
+          </section>
+        </div>
+        <button className="row lastWorkout" onClick={() => go("history")}>
+          <b>
+            <History />
+          </b>
+          <span>
+            {last ? last.session.name : "Workout history"}
+            <em>
+              {last
+                ? (last.session.outdoor
+                    ? "Last activity · "
+                    : "Last workout · ") + dateOf(last.day).toLocaleDateString()
+                : "Finished sessions appear here"}
+            </em>
+          </span>
+          <ChevronRight />
+        </button>
+        <section className="panel recentWorkouts">
+          <div className="heading">
+            <h3>
+              <History size={18} /> Recent sessions
+            </h3>
+            <button aria-label="Open history" onClick={() => go("history")}>
+              <ChevronRight />
+            </button>
+          </div>
+          {!rows.length && <p>Finished sessions appear here.</p>}
+          {rows
+            .slice(-3)
+            .reverse()
+            .map(({ day, session }) => (
+              <div className="record" key={session.id}>
+                <div>
+                  {session.name}
+                  <em>
+                    {session.outdoor ? "Activity" : "Workout"} ·{" "}
+                    {Math.round((session.ended! - session.started) / 60000)} min
+                  </em>
+                </div>
+                <time dateTime={day}>
+                  {dateOf(day).toLocaleDateString("en", {
+                    day: "numeric",
+                    month: "short",
+                    year: "2-digit",
+                  })}
+                </time>
+              </div>
+            ))}
+        </section>
+        <div className="panel latest">
+          <h3>
+            <Trophy size={18} /> Latest PRs
+          </h3>
+          {latest.length ? (
+            <Timeline events={latest} />
+          ) : (
+            <p>
+              {rows.length
+                ? "First results set your baselines. Improvements appear here."
+                : "Your first workout will set a baseline."}
+            </p>
+          )}
+        </div>
       </div>
     </>
   );

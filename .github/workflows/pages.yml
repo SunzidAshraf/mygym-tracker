@@ -14,8 +14,14 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run e2e
+      - run: TEST_BROWSER=firefox npx playwright test responsive.spec.ts
+      - run: TEST_BROWSER=webkit npx playwright test responsive.spec.ts
+      - name: Check Microsoft Edge on the runner
+        run: |
+          if ! command -v microsoft-edge >/dev/null; then npx playwright install msedge; fi
+          TEST_BROWSER=edge npx playwright test responsive.spec.ts
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

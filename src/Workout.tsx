@@ -15,7 +15,14 @@ import {
   Link2,
 } from "lucide-react";
 import type { Journal, Store, Routine } from "./data";
-import { type Session, start, newBlock, lastSets, describe } from "./session";
+import {
+  type Block,
+  type Session,
+  start,
+  newBlock,
+  lastSets,
+  describe,
+} from "./session";
 import { SetRows } from "./SetRows";
 import "./workout.css";
 import { localDate, planned } from "./calendar";
@@ -177,34 +184,40 @@ export function Workout({
         </button>
         <h2>Workout</h2>
       </header>
-      {today && (
-        <button
-          disabled={busy}
-          className="primary"
-          onClick={() => begin(today)}
-        >
-          Start today · {today.name}
-        </button>
-      )}
-      <button
-        disabled={busy}
-        className={today ? "" : "primary"}
-        onClick={() => begin()}
-      >
-        <Plus />
-        Start empty workout
-      </button>
-      {activityButton}
-      <button onClick={library}>Library</button>
-      <WorkoutTools data={data} store={store} />
-      <h3>Choose a routine</h3>
-      {data.routines
-        .filter((r) => !r.archived)
-        .map((r) => (
-          <button disabled={busy} key={r.id} onClick={() => begin(r)}>
-            {r.name}
+      <div className="cards workoutStart">
+        <div>
+          {today && (
+            <button
+              disabled={busy}
+              className="primary"
+              onClick={() => begin(today)}
+            >
+              Start today · {today.name}
+            </button>
+          )}
+          <button
+            disabled={busy}
+            className={today ? "" : "primary"}
+            onClick={() => begin()}
+          >
+            <Plus />
+            Start empty workout
           </button>
-        ))}
+          {activityButton}
+          <button onClick={library}>Library</button>
+          <WorkoutTools data={data} store={store} />
+        </div>
+        <section>
+          <h3>Choose a routine</h3>
+          {data.routines
+            .filter((r) => !r.archived)
+            .map((r) => (
+              <button disabled={busy} key={r.id} onClick={() => begin(r)}>
+                {r.name}
+              </button>
+            ))}
+        </section>
+      </div>
       {error && <p role="alert">{error}</p>}
     </>
   );
@@ -214,6 +227,59 @@ function duration(started: number, end: number) {
   const seconds = Math.max(0, Math.floor((end - started) / 1000));
   return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
 }
+// Keep the compact Previous column on every screen. Wide screens also show recent sessions.
+function ExerciseHistory({ block, data }: { block: Block; data: Journal }) {
+  const { id, kind } = block;
+  const recent = useMemo(() => {
+    return data.history
+      .filter((session) => session.ended !== null)
+      .flatMap((session) => {
+        const match = session.blocks.find(
+          (b) => b.id === id && b.kind === kind,
+        );
+        const sets = match?.sets.filter((x) => x.completed);
+        return sets?.length
+          ? [{ started: session.started, id: session.id, sets }]
+          : [];
+      })
+      .sort((a, b) => b.started - a.started)
+      .slice(0, 3);
+  }, [data.history, id, kind]);
+  return (
+    <section
+      className="exerciseHistory panel"
+      aria-label={block.name + " history"}
+    >
+      <h3>Recent sessions</h3>
+      {!recent.length && (
+        <p>
+          Completed sets for {block.name} will appear here after your first
+          session.
+        </p>
+      )}
+      {recent.map((session) => (
+        <div key={session.id}>
+          <small>
+            {new Date(session.started).toLocaleDateString(undefined, {
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+            })}
+          </small>
+          {session.sets.map((x, i) => (
+            <div className="pastSet" key={x.id}>
+              <span>
+                {x.type === "Work" ? "Set" : x.type} {i + 1}
+              </span>
+              <span>{describe(block, x, data.unit)}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+    </section>
+  );
+}
+
 function Clock({ s, set }: { s: Session; set: (t: Session["timer"]) => void }) {
   const [now, tick] = useState(Date.now);
   useEffect(() => {
@@ -330,6 +396,15 @@ function Logger({
   finish: (s: Session) => void;
 }) {
   const [s, render] = useState(initial);
+  const [wide, setWide] = useState(
+    () => matchMedia("(min-width: 720px)").matches,
+  );
+  useEffect(() => {
+    const layout = matchMedia("(min-width: 720px)");
+    const resize = () => setWide(layout.matches);
+    layout.addEventListener("change", resize);
+    return () => layout.removeEventListener("change", resize);
+  }, []);
   const awake = useScreenAwake(data.options.awake);
   const [status, update] = useState("Saved");
   const [error, report] = useState("");
@@ -524,86 +599,91 @@ function Logger({
       {s.blocks.map((b, i) => {
         const hint = data.exercises.find((e) => e.id === b.id)?.notes;
         return (
-          <section className="block" key={b.id}>
-            {b.linked && <small>SUPERSET WITH PREVIOUS</small>}
-            <article>
-              <span>
-                <h3>{b.name}</h3>
-                <em>
-                  {b.group} · {b.kind}
-                </em>
-              </span>
-              <details
-                onClick={(e) => {
-                  if ((e.target as Element).closest("button"))
-                    e.currentTarget.open = false;
-                }}
-              >
-                <summary aria-label={"Options for " + b.name}>•••</summary>
-                <div className="menu">
-                  {i > 0 && (
+          <div className="exercisePair" key={b.id}>
+            <section className="block">
+              {b.linked && <small>SUPERSET WITH PREVIOUS</small>}
+              <article>
+                <span>
+                  <h3>{b.name}</h3>
+                  <em>
+                    {b.group} · {b.kind}
+                  </em>
+                </span>
+                <details
+                  onClick={(e) => {
+                    if ((e.target as Element).closest("button"))
+                      e.currentTarget.open = false;
+                  }}
+                >
+                  <summary aria-label={"Options for " + b.name}>•••</summary>
+                  <div className="menu">
+                    {i > 0 && (
+                      <button
+                        onClick={() =>
+                          edit((d) => (d.blocks[i].linked = !b.linked))
+                        }
+                      >
+                        <Link2 />
+                        {b.linked
+                          ? "Unlink superset"
+                          : "Superset with previous"}
+                      </button>
+                    )}
+                    {i > 0 && (
+                      <button onClick={() => move(i, i - 1)}>
+                        <ArrowUp />
+                        Move up
+                      </button>
+                    )}
+                    {i < s.blocks.length - 1 && (
+                      <button onClick={() => move(i, i + 1)}>
+                        <ArrowDown />
+                        Move down
+                      </button>
+                    )}
                     <button
-                      onClick={() =>
-                        edit((d) => (d.blocks[i].linked = !b.linked))
-                      }
+                      onClick={() => {
+                        if (confirm("Remove " + b.name + " and its sets?"))
+                          move(i, -1);
+                      }}
                     >
-                      <Link2 />
-                      {b.linked ? "Unlink superset" : "Superset with previous"}
+                      <Trash2 />
+                      Remove exercise
                     </button>
-                  )}
-                  {i > 0 && (
-                    <button onClick={() => move(i, i - 1)}>
-                      <ArrowUp />
-                      Move up
-                    </button>
-                  )}
-                  {i < s.blocks.length - 1 && (
-                    <button onClick={() => move(i, i + 1)}>
-                      <ArrowDown />
-                      Move down
-                    </button>
-                  )}
-                  <button
-                    onClick={() => {
-                      if (confirm("Remove " + b.name + " and its sets?"))
-                        move(i, -1);
-                    }}
-                  >
-                    <Trash2 />
-                    Remove exercise
-                  </button>
+                  </div>
+                </details>
+              </article>
+              {b.target && (
+                <div className="goal">
+                  Target · {targetText(b.target, data.unit)}
                 </div>
-              </details>
-            </article>
-            {b.target && (
-              <div className="goal">
-                Target · {targetText(b.target, data.unit)}
-              </div>
-            )}
-            {hint && <p>{hint}</p>}
-            <SetRows
-              weightStep={data.weightStep}
-              block={b}
-              previous={(
-                previousSets.get(b.id + b.kind) ?? lastSets(data.history, b)
-              ).filter((row) => !b.target || row.type === "Work")}
-              change={(fn) =>
-                edit((d) =>
-                  updateBlock(d, i, fn, data.options.autoRest, Date.now()),
-                )
-              }
-            />
-            <textarea
-              rows={1}
-              placeholder="Exercise notes"
-              aria-label={b.name + " notes"}
-              maxLength={3000}
-              value={b.notes}
-              onChange={(e) =>
-                edit((d) => (d.blocks[i].notes = e.target.value))
-              }
-            />
-          </section>
+              )}
+              {hint && <p>{hint}</p>}
+              <SetRows
+                weightStep={data.weightStep}
+                block={b}
+                previous={(
+                  previousSets.get(b.id + b.kind) ?? lastSets(data.history, b)
+                ).filter((row) => !b.target || row.type === "Work")}
+                change={(fn) =>
+                  edit((d) =>
+                    updateBlock(d, i, fn, data.options.autoRest, Date.now()),
+                  )
+                }
+              />
+              <textarea
+                rows={1}
+                placeholder="Exercise notes"
+                aria-label={b.name + " notes"}
+                maxLength={3000}
+                value={b.notes}
+                onChange={(e) =>
+                  edit((d) => (d.blocks[i].notes = e.target.value))
+                }
+              />
+            </section>
+            {wide && <ExerciseHistory block={b} data={data} />}
+          </div>
         );
       })}
       {

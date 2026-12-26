@@ -6,7 +6,7 @@ test("Outlift branding, dumbbell and hydration follow the accent", async ({
     p.getByRole("button", { name, exact: true }).click();
   await p.goto("/");
   await expect(p).toHaveTitle("Outlift");
-  const mark = p.locator(".outlift svg path");
+  const mark = p.locator(".outlift:visible svg path");
   await expect(mark).toHaveCSS("fill", "rgb(185, 255, 57)");
   await click("Explore demo");
   await click("Settings");
@@ -17,7 +17,7 @@ test("Outlift branding, dumbbell and hydration follow the accent", async ({
     "true",
   );
   await click("Home");
-  await expect(p.locator(".outlift")).toHaveText("Outlift");
+  await expect(p.locator(".outlift:visible")).toHaveText("Outlift");
   const rose = "rgb(255, 150, 171)";
   await expect(mark).toHaveCSS("fill", rose);
   await expect(p.locator(".today .bell text").first()).toHaveCSS("fill", rose);

@@ -121,29 +121,31 @@ export function Schedule({ creating, create, data, store, back }: Props) {
         {editing ? (
           <>
             <p>Changes apply from today. Single-date plans take priority.</p>
-            {days.map((day, i) => {
-              const plan = template(c, today, i);
-              return (
-                <label className="weekday" key={day}>
-                  {day}
-                  <select
-                    value={plan?.id ?? ""}
-                    onChange={(e) =>
-                      save((d) =>
-                        setWeekly(
-                          d,
-                          today,
-                          i,
-                          data.routines.find((r) => r.id === e.target.value),
-                        ),
-                      )
-                    }
-                  >
-                    {options(plan?.id)}
-                  </select>
-                </label>
-              );
-            })}
+            <div className="cards template">
+              {days.map((day, i) => {
+                const plan = template(c, today, i);
+                return (
+                  <label className="weekday" key={day}>
+                    {day}
+                    <select
+                      value={plan?.id ?? ""}
+                      onChange={(e) =>
+                        save((d) =>
+                          setWeekly(
+                            d,
+                            today,
+                            i,
+                            data.routines.find((r) => r.id === e.target.value),
+                          ),
+                        )
+                      }
+                    >
+                      {options(plan?.id)}
+                    </select>
+                  </label>
+                );
+              })}
+            </div>
           </>
         ) : (
           <>
@@ -170,110 +172,116 @@ export function Schedule({ creating, create, data, store, back }: Props) {
                 <ChevronRight />
               </button>
             </article>
-            {days.map((day, i) => {
-              const date = offset(week, i);
-              const plan = planned(c, date);
-              const state = dayState(data, date, today);
-              const routine =
-                date >= today
-                  ? data.routines.find((r) => r.id === plan?.id)
-                  : undefined;
-              return (
-                <div key={date}>
-                  <button
-                    className={"row day " + state}
-                    disabled={date < today}
-                    aria-expanded={date === key}
-                    onClick={() => {
-                      clear();
-                      if (key !== date) select(date);
-                    }}
-                  >
-                    <b>
-                      {day.slice(0, 3)} {date.slice(-2)}
-                    </b>
-                    <span>
-                      {routine?.name ?? plan?.name ?? "Rest day"}
-                      {routine?.archived ? " (archived)" : ""}
-                      <em>
-                        {date === today && state !== "Today" ? "Today · " : ""}
-                        {state}
-                        {Object.hasOwn(c.overrides, date) ? " · Override" : ""}
-                      </em>
-                    </span>
-                    {date >= today && <ChevronRight />}
-                  </button>
-                  {date === key && date >= today && (
-                    <section className="block">
-                      <label>
-                        Only on {format(key)}
-                        <select
-                          value={current?.id ?? ""}
-                          onChange={(e) =>
-                            save((d) =>
-                              override(
-                                d,
-                                today,
-                                key,
-                                data.routines.find(
-                                  (r) => r.id === e.target.value,
+            <div className="cards calendarDays">
+              {days.map((day, i) => {
+                const date = offset(week, i);
+                const plan = planned(c, date);
+                const state = dayState(data, date, today);
+                const routine =
+                  date >= today
+                    ? data.routines.find((r) => r.id === plan?.id)
+                    : undefined;
+                return (
+                  <div key={date}>
+                    <button
+                      className={"row day " + state}
+                      disabled={date < today}
+                      aria-expanded={date === key}
+                      onClick={() => {
+                        clear();
+                        if (key !== date) select(date);
+                      }}
+                    >
+                      <b>
+                        {day.slice(0, 3)} {date.slice(-2)}
+                      </b>
+                      <span>
+                        {routine?.name ?? plan?.name ?? "Rest day"}
+                        {routine?.archived ? " (archived)" : ""}
+                        <em>
+                          {date === today && state !== "Today"
+                            ? "Today · "
+                            : ""}
+                          {state}
+                          {Object.hasOwn(c.overrides, date)
+                            ? " · Override"
+                            : ""}
+                        </em>
+                      </span>
+                      {date >= today && <ChevronRight />}
+                    </button>
+                    {date === key && date >= today && (
+                      <section className="block">
+                        <label>
+                          Only on {format(key)}
+                          <select
+                            value={current?.id ?? ""}
+                            onChange={(e) =>
+                              save((d) =>
+                                override(
+                                  d,
+                                  today,
+                                  key,
+                                  data.routines.find(
+                                    (r) => r.id === e.target.value,
+                                  ),
                                 ),
-                              ),
-                            )
-                          }
-                        >
-                          {options(current?.id)}
-                        </select>
-                      </label>
-                      {Object.hasOwn(c.overrides, key) && (
-                        <button
-                          onClick={() =>
-                            save((d) => {
-                              delete d.overrides[key];
-                            })
-                          }
-                        >
-                          Use weekly template
-                        </button>
-                      )}
-                      {current && (
-                        <>
-                          <label>
-                            Move to
-                            <input
-                              type="date"
-                              min={today}
-                              value={to}
-                              onChange={(e) => destination(e.target.value)}
-                            />
-                          </label>
-                          <button
-                            disabled={!to || to < today || to === key}
-                            onClick={() => {
-                              const other = planned(c, to);
-                              if (
-                                other &&
-                                !confirm(
-                                  "Replace " +
-                                    other.name +
-                                    " on " +
-                                    format(to) +
-                                    "?",
-                                )
                               )
-                                return;
-                              save((d) => move(d, today, key, to));
-                            }}
+                            }
                           >
-                            Move workout
+                            {options(current?.id)}
+                          </select>
+                        </label>
+                        {Object.hasOwn(c.overrides, key) && (
+                          <button
+                            onClick={() =>
+                              save((d) => {
+                                delete d.overrides[key];
+                              })
+                            }
+                          >
+                            Use weekly template
                           </button>
-                        </>
-                      )}
-                    </section>
-                  )}
-                </div>
-              );
-            })}
+                        )}
+                        {current && (
+                          <>
+                            <label>
+                              Move to
+                              <input
+                                type="date"
+                                min={today}
+                                value={to}
+                                onChange={(e) => destination(e.target.value)}
+                              />
+                            </label>
+                            <button
+                              disabled={!to || to < today || to === key}
+                              onClick={() => {
+                                const other = planned(c, to);
+                                if (
+                                  other &&
+                                  !confirm(
+                                    "Replace " +
+                                      other.name +
+                                      " on " +
+                                      format(to) +
+                                      "?",
+                                  )
+                                )
+                                  return;
+                                save((d) => move(d, today, key, to));
+                              }}
+                            >
+                              Move workout
+                            </button>
+                          </>
+                        )}
+                      </section>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
             <button
               onClick={() => {
                 clear();
