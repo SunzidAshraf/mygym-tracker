@@ -91,6 +91,39 @@ export function SessionMetrics({
     </>
   );
 }
+function RecordMix({ events }: { events: Milestone[] }) {
+  const categories = [
+    ["heaviest", "Weight", "var(--accent)"],
+    ["bestMax", "Est. 1RM", "var(--water)"],
+    ["reps", "Reps", "light-dark(#7545ba,#c19cff)"],
+    ["volume", "Volume", "light-dark(#a34b0c,#ffb978)"],
+  ]
+    .map(([metric, label, color]) => ({
+      label,
+      color,
+      count: events.filter((e) => e.metric === metric).length,
+    }))
+    .filter((row) => row.count);
+  if (categories.length < 2) return null;
+  return (
+    <div className="recordMix" role="group" aria-label="Record breakdown">
+      <div aria-hidden="true">
+        {categories.map((row) => (
+          <span
+            key={row.label}
+            style={{ background: row.color, flex: row.count }}
+          />
+        ))}
+      </div>
+      {categories.map((row) => (
+        <span key={row.label}>
+          <i style={{ background: row.color }} />
+          {row.label} {row.count}
+        </span>
+      ))}
+    </div>
+  );
+}
 export function Records({
   history,
   from,
@@ -168,7 +201,15 @@ export function Records({
         )}
       </section>
       <section className="panel">
-        <h3>PR timeline</h3>
+        <div className="heading">
+          <h3>PR timeline</h3>
+          {events.length > 0 && (
+            <em>
+              {events.length} {events.length === 1 ? "record" : "records"}
+            </em>
+          )}
+        </div>
+        <RecordMix events={events} />
         {events.length ? (
           <Timeline key={id + from} events={events} />
         ) : (

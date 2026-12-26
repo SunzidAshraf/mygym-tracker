@@ -17,6 +17,7 @@ import { useToday } from "./Home";
 
 type Point = readonly [string, number];
 function Plot({ points, units }: { points: Point[]; units: string }) {
+  const [focus, inspect] = useState<number | null>(null);
   const [expanded, expand] = useState(false);
   const [limit, show] = useState(100);
   if (!points.length) return <p>No entries in this range.</p>;
@@ -27,23 +28,72 @@ function Plot({ points, units }: { points: Point[]; units: string }) {
     values.length === 1 ? 150 : 8 + (i * 284) / (values.length - 1),
     max === min ? 54 : 96 - (84 * (v - min)) / (max - min),
   ]);
+  const index =
+    focus === null ? points.length - 1 : Math.min(focus, points.length - 1);
+  const [day, value] = points[index];
+  const delta = index ? Number((value - values[index - 1]).toFixed(3)) : null;
+  function point(svg: SVGSVGElement, clientX: number) {
+    const box = svg.getBoundingClientRect();
+    const ratio = (((clientX - box.left) / box.width) * 300 - 8) / 284;
+    inspect(
+      Math.max(
+        0,
+        Math.min(points.length - 1, Math.round(ratio * (points.length - 1))),
+      ),
+    );
+  }
   return (
     <>
-      <div className="plotLabel">
-        {points.at(-1)![1]} {units}
-        <em>Latest</em>
+      <div className="plotHeader">
+        <div className="plotLabel">
+          {value} {units}
+          <em>
+            {index === points.length - 1 ? "Latest · " : ""}
+            {day}
+          </em>
+        </div>
+        {delta !== null && (
+          <div className="plotReadout">
+            {delta > 0 ? "+" : ""}
+            {delta} {units}
+            <em>vs previous</em>
+          </div>
+        )}
       </div>
       <svg
         className="plot"
         viewBox="0 0 300 110"
         aria-label={units + " over time"}
-        role="img"
+        role="slider"
+        tabIndex={0}
+        aria-valuemin={1}
+        aria-valuemax={points.length}
+        aria-valuenow={index + 1}
+        aria-valuetext={day + " · " + value + " " + units}
+        onPointerDown={(e) => point(e.currentTarget, e.clientX)}
+        onPointerMove={(e) => {
+          if (e.buttons === 1) point(e.currentTarget, e.clientX);
+        }}
+        onKeyDown={(e) => {
+          const next: Record<string, number> = {
+            ArrowRight: index + 1,
+            ArrowUp: index + 1,
+            ArrowLeft: index - 1,
+            ArrowDown: index - 1,
+            End: points.length - 1,
+            Home: 0,
+          };
+          if (Object.hasOwn(next, e.key)) {
+            e.preventDefault();
+            inspect(Math.min(points.length - 1, Math.max(0, next[e.key])));
+          }
+        }}
       >
         {[12, 54, 96].map((y) => (
           <path
             key={y}
             d={"M0 " + y + " h300"}
-            stroke="#424740"
+            stroke="var(--border)"
             strokeDasharray="3 5"
           />
         ))}
@@ -77,6 +127,23 @@ function Plot({ points, units }: { points: Point[]; units: string }) {
             </circle>
           ),
         )}
+        <line
+          x1={coords[index][0]}
+          x2={coords[index][0]}
+          y1={coords[index][1]}
+          y2="106"
+          stroke="currentColor"
+          strokeDasharray="3 3"
+          opacity=".6"
+        />
+        <circle
+          cx={coords[index][0]}
+          cy={coords[index][1]}
+          r="5"
+          stroke="var(--surface)"
+          strokeWidth="2"
+          fill="currentColor"
+        />
       </svg>
       <div className="heading">
         <em>{points[0][0]}</em>
@@ -105,7 +172,7 @@ function MuscleChart({ groups }: { groups: Point[] }) {
   if (!total) return null;
   let end = 0;
   const palette = [
-    "#b9ff39",
+    "var(--accent)",
     "#83d5ff",
     "#b2a3ff",
     "#ffb985",
@@ -134,7 +201,10 @@ function MuscleChart({ groups }: { groups: Point[] }) {
         {groups.map(([name, n], i) => (
           <div key={name} className="legend">
             <i style={{ background: palette[i % palette.length] }} />
-            {name} <strong>{Math.round((100 * n) / total)}%</strong>
+            {name}{" "}
+            <strong>
+              {n} <span>· {Math.round((100 * n) / total)}%</span>
+            </strong>
           </div>
         ))}
       </div>
@@ -247,6 +317,7 @@ export function Progress({ data, store }: Props) {
                 </select>
               </div>
               <Plot
+                key={range + measure + rows.length}
                 units={measure === "volume" ? data.unit : measure}
                 points={rows.map((r) => {
                   const value = totals([r.session])[measure];
@@ -312,7 +383,11 @@ export function Progress({ data, store }: Props) {
                     ? "Single reps use the logged weight. Sets of 2–12 use Epley."
                     : "Weight per completed work set, in order"}
                 </em>
-                <Plot points={points} units={data.unit} />
+                <Plot
+                  key={range + current + estimate}
+                  points={points}
+                  units={data.unit}
+                />
               </>
             ) : (
               <p>Log a weighted exercise to see your working weights.</p>
@@ -321,7 +396,7 @@ export function Progress({ data, store }: Props) {
           <section className="panel">
             <h3>Sets by muscle group</h3>
             <MuscleChart groups={groups} />
-            <Bars items={groups} />
+            {!groups.length && <p>No work sets in this range.</p>}
             <em>Warm-ups and incomplete sets excluded.</em>
           </section>
           <em>
@@ -418,7 +493,7 @@ function Weight({
       </section>
       <section className="panel">
         <h3>Weight log</h3>
-        <Plot points={points} units={data.unit} />
+        <Plot key={from + points.length} points={points} units={data.unit} />
         <div className="scroll">
           {[...points].reverse().map(([key, value]) => (
             <article key={key}>

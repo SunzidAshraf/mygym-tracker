@@ -15,13 +15,13 @@
   position: sticky;
   top: 0;
   z-index: 3;
-  background: #111314;
+  background: var(--page);
   padding: 8px 0 12px;
   font-variant-numeric: tabular-nums;
 }
 .clock > svg,
 .clock span:first-of-type {
-  color: var(--lime);
+  color: var(--accent);
 }
 .clock span {
   font-weight: 700;
@@ -42,7 +42,7 @@
 }
 .block {
   border: 1px solid var(--border);
-  background: #191c1e;
+  background: var(--surface);
   border-radius: 18px;
   padding: 14px;
   margin: 8px 0 16px;
@@ -74,7 +74,7 @@
   position: absolute;
   right: 0;
   top: 100%;
-  background: #111314;
+  background: var(--page);
   padding: 0 10px;
   box-shadow: 0 8px 25px #0009;
   border-radius: 12px;
@@ -89,7 +89,7 @@
   gap: 5px;
   padding: 4px 0;
   font-size: 12px;
-  color: #b5bcc1;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 .columns > svg {
@@ -103,20 +103,20 @@
   text-align: center;
   margin: 0;
   font-size: 16px;
-  color: white;
+  color: var(--text);
   font-weight: 600;
   border-radius: 10px;
 }
 .columns button[aria-pressed="true"] {
-  background: var(--lime);
-  color: #111314;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .columns button[aria-expanded="true"] {
-  border-color: var(--lime);
+  border-color: var(--accent);
 }
 .logged input {
-  color: var(--lime);
-  background: #282f22;
+  color: var(--accent);
+  background: var(--tint);
 }
 .setTools article button {
   width: auto;
@@ -126,18 +126,18 @@
   margin: 0;
 }
 .logger [role="alert"] {
-  color: #ffb89e;
+  color: var(--warn);
 }
 .workProgress {
   display: flex;
   align-items: center;
   gap: 12px;
   font-size: 14px;
-  color: #d2d7db;
+  color: var(--muted);
   margin-bottom: 6px;
 }
 .workProgress progress {
-  accent-color: var(--lime);
+  accent-color: var(--accent);
   flex: 1;
   min-width: 0;
   height: 8px;

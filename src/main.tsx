@@ -1,3 +1,4 @@
+import { AppearanceSettings, ThemeProvider } from "./Appearance";
 import { OfflineStatus } from "./OfflineStatus";
 import { WeightUnit } from "./units";
 import { Nutrition } from "./Nutrition";
@@ -100,41 +101,45 @@ function App() {
     } else localStorage.removeItem("mode");
     set(m);
   }
-  if (mode)
-    return <Library key={mode} mode={mode} leave={() => choose(null)} />;
   return (
-    <main className="welcome">
-      <section className="hero">
-        <strong>
-          <img width="44" src="./icon-192.png" alt="" />
-          MyGym <i>Tracker</i>
-        </strong>
-        <img className="bell" src="./bell.svg" alt="" />
-      </section>
-      <section className="intro">
-        <small>WELCOME TO MYGYM</small>
-        <h1>
-          Your gym.
-          <br />
-          Your <i>journal.</i>
-        </h1>
-        <p>
-          Log your sets and keep your training notes together, even when you’re
-          offline.
-        </p>
-        <button className="primary" onClick={() => choose("personal")}>
-          Open my journal <ArrowRight />
-        </button>
-        <button onClick={() => choose("demo")}>
-          <FlaskConical />
-          Explore demo
-        </button>
-        <footer>
-          <ShieldCheck size={18} />
-          Stored on this device · No account required
-        </footer>
-      </section>
-    </main>
+    <ThemeProvider key={mode ?? "welcome"} mode={mode}>
+      {mode ? (
+        <Library mode={mode} leave={() => choose(null)} />
+      ) : (
+        <main className="welcome">
+          <section className="hero">
+            <strong>
+              <img width="44" src="./icon-192.png" alt="" />
+              MyGym <i>Tracker</i>
+            </strong>
+            <img className="bell" src="./bell.svg" alt="" />
+          </section>
+          <section className="intro">
+            <small>WELCOME TO MYGYM</small>
+            <h1>
+              Your gym.
+              <br />
+              Your <i>journal.</i>
+            </h1>
+            <p>
+              Log your sets and keep your training notes together, even when
+              you’re offline.
+            </p>
+            <button className="primary" onClick={() => choose("personal")}>
+              Open my journal <ArrowRight />
+            </button>
+            <button onClick={() => choose("demo")}>
+              <FlaskConical />
+              Explore demo
+            </button>
+            <footer>
+              <ShieldCheck size={18} />
+              Stored on this device · No account required
+            </footer>
+          </section>
+        </main>
+      )}
+    </ThemeProvider>
   );
 }
 
@@ -515,6 +520,7 @@ function Preferences({
         </button>
         <h2>Settings</h2>
       </header>
+      <AppearanceSettings mode={data.mode} />
       <h3>Local backup</h3>
       <p>
         Last backup ·{" "}
@@ -667,3 +673,4 @@ function Preferences({
 createRoot(document.getElementById("root")!).render(<App />);
 import "./dashboard.css";
 import "./polish.css";
+import "./theme.css";

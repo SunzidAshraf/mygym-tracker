@@ -58,6 +58,8 @@ The chart plots actual loads in set order. A lighter drop set can lower the line
 
 The optional weight log allows one entry per local date. Saving again asks before replacing it. Dexie v4 adds an empty weight log to old databases. Only new demo journals receive sample sessions.
 
+The theme uses CSS variables for surfaces, text, borders and accents. System mode listens to the browser's color scheme so it can change while the app is open. The device keeps a separate appearance database. Images are decoded locally and reduced to a maximum of 1,920 pixels on the longest side before storage. Keeping photos out of journal backups means device transfers require choosing a wallpaper again.
+
 Version 6 stores the weight unit, rest duration and local nutrition log. Old sets default to kilograms. A new set retains the unit used to enter its load. Changing settings converts the display and CSV without rewriting history. One pound equals 0.45359237 kg. Three input decimals plus eight conversion decimals explain the integer scale in calculations.ts. See units.test.ts for the 100 lb × 10 regression case.
 
 Version 5 adds the weight increment. A migration fills in 2.5 kg for existing journals and older backups, leaving every recorded set alone. The upgrade test creates a version 4 database with an active session, then opens it with the current Store and checks the entire journal.

@@ -7,8 +7,8 @@
     16px "Segoe UI",
     Arial,
     sans-serif;
-  color: #f7f8fa;
-  --lime: #b9ff39;
+  color: var(--text);
+  --accent: #b9ff39;
   --panel: #1e2124;
   --border: #313537;
 }
@@ -36,10 +36,10 @@ main {
     repeating-linear-gradient(
       -24deg,
       transparent 0 24px,
-      #b9ff3914 25px,
+      var(--tint) 25px,
       transparent 26px 48px
     ),
-    radial-gradient(ellipse, #9dd83638, transparent 69%);
+    radial-gradient(ellipse, var(--glow), transparent 69%);
   mask-image: radial-gradient(ellipse, black 25%, transparent 72%);
   z-index: -1;
 }
@@ -68,7 +68,7 @@ small,
 i,
 [aria-pressed="true"],
 .active {
-  color: var(--lime);
+  color: var(--accent);
   font-style: normal;
 }
 h1 {
@@ -80,7 +80,7 @@ h1 {
 p,
 footer,
 em {
-  color: #b5bcc1;
+  color: var(--muted);
   line-height: 1.5;
 }
 p {
@@ -122,20 +122,20 @@ button,
   transition: background 0.14s;
 }
 button:active {
-  background: #363a3c;
+  background: var(--track);
 }
 button:disabled {
   opacity: 0.28;
 }
 .primary,
 aside {
-  background: var(--lime);
-  color: #101310;
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: 750;
   border: none;
 }
 .primary:active {
-  background: #98d332;
+  background: var(--pressed);
 }
 .intro button {
   min-height: 58px;
@@ -181,16 +181,16 @@ nav button {
   background: none;
   border: none;
   min-height: 46px;
-  color: #adb3b7;
+  color: var(--muted);
 }
 .active {
-  background: #343a35;
+  background: var(--tint);
 }
 .search {
   padding: 0 10px;
   margin: 0;
   min-width: 0;
-  color: #bbc2c5;
+  color: var(--muted);
 }
 .search input {
   background: none;
@@ -199,7 +199,7 @@ nav button {
   min-height: 46px;
   padding: 0;
   min-width: 0;
-  color: white;
+  color: var(--text);
 }
 .row {
   text-align: left;
@@ -210,8 +210,8 @@ nav button {
 b {
   padding: 12px;
   border-radius: 12px;
-  background: #b9ff3914;
-  color: var(--lime);
+  background: var(--tint);
+  color: var(--accent);
   display: flex;
 }
 em {
@@ -232,7 +232,7 @@ article {
   position: sticky;
   bottom: 0;
   padding: 10px 0 max(10px, env(safe-area-inset-bottom));
-  background: #111314;
+  background: var(--page);
 }
 aside {
   text-align: center;
@@ -251,7 +251,7 @@ aside {
   margin: 0;
 }
 .file:focus-within {
-  outline: 2px solid white;
+  outline: 2px solid var(--text);
 }
 @media (min-width: 900px) {
   .welcome {
@@ -264,7 +264,7 @@ aside {
   .bell {
     height: auto;
   }
-  strong {
+  .hero strong {
     position: absolute;
     top: -90px;
   }
@@ -303,19 +303,19 @@ aside {
   white-space: nowrap;
   padding-inline: 7px;
   font-size: 14px;
-  color: #cbd1ce;
-  background: #ffffff08;
+  color: var(--muted);
+  background: var(--track);
   width: 76px;
   justify-content: center;
 }
 .day.row.Today,
 .day.row[aria-expanded="true"] {
-  border-color: var(--lime);
+  border-color: var(--accent);
 }
 .day.Completed em,
 .day.Today em {
-  color: var(--lime);
+  color: var(--accent);
 }
 .day.Missed em {
-  color: #ffb89e;
+  color: var(--warn);
 }

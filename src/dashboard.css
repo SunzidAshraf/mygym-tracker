@@ -9,7 +9,7 @@ nav.bottom {
   margin: auto;
   border-radius: 22px 22px 0 0;
   box-shadow: 0 -8px 26px #0005;
-  background: #1b1e20;
+  background: var(--surface);
   padding: 8px 4px calc(9px + env(safe-area-inset-bottom));
   gap: 0;
 }
@@ -23,7 +23,7 @@ nav.bottom {
   font-weight: 600;
 }
 .bottom button[aria-current="page"] {
-  color: var(--lime);
+  color: var(--accent);
 }
 .bottom button svg {
   width: 23px;
@@ -37,8 +37,8 @@ main aside {
   justify-content: space-between;
   gap: 4px;
   padding: 0 10px;
-  background: #29341e;
-  color: #d6ff93;
+  background: var(--tint);
+  color: var(--accent);
   font-size: 13px;
   margin: 0 0 16px;
 }
@@ -67,10 +67,10 @@ header.brand {
 }
 .today,
 .panel {
-  border: 1px solid #33383a;
+  border: 1px solid var(--border);
   border-radius: 19px;
   padding: 17px;
-  background: #1b1e20;
+  background: var(--surface);
   margin: 14px 0;
 }
 .today {
@@ -79,8 +79,8 @@ header.brand {
   isolation: isolate;
   padding: 21px 18px 18px;
   background:
-    radial-gradient(ellipse at 90% 45%, #465c2780, transparent 62%),
-    linear-gradient(135deg, #23292a, #1a1e1a);
+    radial-gradient(ellipse at 90% 45%, var(--glow), transparent 62%),
+    linear-gradient(135deg, var(--panel), var(--surface));
 }
 .today img {
   position: absolute;
@@ -96,7 +96,7 @@ header.brand {
   line-height: 1.07;
   margin: 16px 0 6px;
   max-width: 65%;
-  text-shadow: 0 2px 12px #111;
+  text-shadow: 0 2px 12px var(--page);
 }
 .today p {
   max-width: 60%;
@@ -132,7 +132,7 @@ header.brand {
   margin: 0;
 }
 .panel h3 svg {
-  color: var(--lime);
+  color: var(--accent);
 }
 .panel p {
   margin: 10px 0 0;
@@ -154,24 +154,24 @@ header.brand {
   border-radius: 50%;
   font-weight: 650;
   font-size: 14px;
-  background: #272b2d;
-  color: #afb6bb;
+  background: var(--track);
+  color: var(--muted);
   margin-top: 6px;
 }
 .week .Upcoming span {
-  color: white;
-  border: 1px solid #647358;
+  color: var(--text);
+  border: 1px solid var(--border);
 }
 .week .now span {
-  border: 1px solid var(--lime);
-  color: var(--lime);
+  border: 1px solid var(--accent);
+  color: var(--accent);
 }
 .week .Completed span {
-  background: var(--lime);
-  color: #101310;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .week .Missed span {
-  color: #ffb89e;
+  color: var(--warn);
 }
 .stats {
   gap: 12px;
@@ -185,7 +185,7 @@ header.brand {
 .stats small {
   font-size: 10px;
   letter-spacing: 1px;
-  color: #bcc5bf;
+  color: var(--muted);
 }
 .stats h2 {
   margin: 7px 0 0;
@@ -200,12 +200,12 @@ header.brand {
   margin: 0 0 8px;
   min-height: 44px;
   font-size: 14px;
-  color: #aeb4b6;
+  color: var(--muted);
   border: none;
 }
 .range button[aria-pressed="true"] {
-  color: #101310;
-  background: var(--lime);
+  color: var(--on-accent);
+  background: var(--accent);
 }
 .panel .heading select {
   width: 110px;
@@ -235,18 +235,18 @@ header.brand {
   overflow-wrap: anywhere;
 }
 .bar > div {
-  background: #303536;
+  background: var(--track);
   border-radius: 12px;
 }
 .bar > div > div {
   border-radius: 12px;
   height: 10px;
-  background: var(--lime);
+  background: var(--accent);
 }
 .panel .plot {
   width: 100%;
   display: block;
-  color: var(--lime);
+  color: var(--accent);
 }
 .plotLabel {
   margin: 16px 0 4px;
@@ -326,11 +326,11 @@ header.brand {
 }
 .record time {
   flex: none;
-  color: #bac2c4;
+  color: var(--muted);
   font-size: 12px;
 }
 .record em {
   font-weight: 400;
-  color: var(--lime);
+  color: var(--accent);
   white-space: normal;
 }

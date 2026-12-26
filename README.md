@@ -12,6 +12,12 @@ A personal Android-friendly gym journal for training with one hand and unreliabl
 
 <img src="docs/home.png" width="240" alt="Demo dashboard"> <img src="docs/progress.png" width="240" alt="Monthly workouts and bench press trend"> <img src="docs/nutrition.png" width="240" alt="Nutrition with isolated test entries">
 
+## Appearance
+
+Open **Settings → Appearance**. Dark is the default. Light and System are also available, along with 18 accent colors. A photo can be selected offline, previewed, dimmed or removed. The app saves a resized copy locally. Personal and demo mode each have their own wallpaper. Display preferences are device-specific and excluded from journal exports.
+
+<img src="docs/appearance.png" width="240" alt="System theme, blue accent and wallpaper preview">
+
 ## Working features
 
 - Workout summaries show counted sets, reps, volume and estimated one-rep maximum. Progress includes a record timeline, all-time bests and an estimated strength chart.
@@ -19,7 +25,7 @@ A personal Android-friendly gym journal for training with one hand and unreliabl
 
 - Home shows the daily plan, weekly activity, total workouts, distinct training days this month and the latest workout.
 - Progress shows weekly and monthly counts, working weights and sets by muscle group. Filter by calendar week, month, year or all time. Optional daily body weight entries are included in JSON backups.
-- Progress also charts volume, reps or sets per session. The muscle group chart shows shares alongside the set counts.
+- Progress also charts volume, reps or sets per session. Tap or drag over a trend to inspect the value and change from the previous point. The muscle group chart shows shares alongside set counts. The PR timeline breaks down records by type when multiple types are present.
 - Create exercises directly in a workout and routines in Schedule. The bottom bar stays visible throughout the journal.
 - Nutrition logs meals, calories and water by date. Set a water goal in litres and optionally see BMI from height and the latest weight through the selected date. For teens, [BMI needs age and sex context](https://www.cdc.gov/bmi/child-teen-calculator/index.html). The app does not prescribe calorie targets or classify energy balance.
 - New demo journals contain eight weeks of sample training. Existing demo journals keep their contents after upgrade.

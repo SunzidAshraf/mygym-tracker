@@ -2,7 +2,7 @@ nav.bottom {
   margin: 0 auto;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  border: 1px solid #34393c;
+  border: 1px solid var(--border);
   box-shadow: 0 -6px 22px #0004;
 }
 nav.bottom button {
@@ -14,19 +14,19 @@ nav.bottom button {
   border-radius: 15px;
 }
 .bottom button[aria-current="page"] {
-  background: #b9ff3914;
+  background: var(--tint);
 }
 .withNav .dock {
   bottom: calc(72px + env(safe-area-inset-bottom));
   padding: 6px 0;
-  border-top: 1px solid #303639;
+  border-top: 1px solid var(--border);
 }
 .withNav .dock button {
   margin: 0;
 }
 .clock button:first-child {
-  color: var(--lime);
-  background: #b9ff3914;
+  color: var(--accent);
+  background: var(--tint);
 }
 .quickChoices,
 .waterRow {
@@ -41,23 +41,23 @@ nav.bottom button {
   font-size: 14px;
 }
 .quickChoices button[aria-pressed="true"] {
-  background: var(--lime);
-  color: #121413;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .food .panel,
 .trend {
-  background: linear-gradient(145deg, #242a28, #191c1f 70%);
+  background: linear-gradient(145deg, var(--soft), var(--surface) 70%);
 }
 .food .hydration {
-  background: linear-gradient(145deg, #1e313b, #191c1f 68%);
+  background: linear-gradient(145deg, var(--pool), var(--surface) 68%);
 }
 .hydration svg,
 .hydration strong {
-  color: #82d7ff;
+  color: var(--water);
 }
 .hydration progress {
   width: 100%;
-  accent-color: #82d7ff;
+  accent-color: var(--water);
   height: 12px;
 }
 .waterRow strong {
@@ -72,8 +72,8 @@ nav.bottom button {
   position: sticky;
   top: 6px;
   z-index: 4;
-  background: #24331b;
-  color: var(--lime);
+  background: var(--tint);
+  color: var(--accent);
   padding: 8px 14px;
   border-radius: 12px;
 }
@@ -135,10 +135,10 @@ main > em,
   margin: 0;
 }
 .trend .plot {
-  color: #b9ff39;
+  color: var(--accent);
 }
 .summaryGrid {
-  background: linear-gradient(120deg, #283324, #1a1d20 75%);
+  background: linear-gradient(120deg, var(--soft), var(--surface) 75%);
 }
 .panel,
 .block {
