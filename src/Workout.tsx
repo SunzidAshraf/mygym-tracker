@@ -21,6 +21,7 @@ import {
 import { SetRows } from "./SetRows";
 import "./workout.css";
 import { localDate, planned } from "./calendar";
+import { SessionMetrics } from "./Metrics";
 
 type Props = { store: Store; data: Journal; back: () => void };
 export function Workout({
@@ -49,9 +50,15 @@ export function Workout({
         <small>SESSION SAVED</small>
         <h2>{summary.name}</h2>
         <p>
-          {duration(summary.started, summary.ended!)} · {summary.blocks.length}{" "}
+          {duration(summary.started, summary.ended!)} ·{" "}
+          {
+            summary.blocks.filter((b) =>
+              b.sets.some((x) => x.completed && x.type !== "Warm-up"),
+            ).length
+          }{" "}
           exercises
         </p>
+        <SessionMetrics session={summary} history={data.history} />
         {summary.blocks.map((b) => (
           <section className="block" key={b.id}>
             <h3>{b.name}</h3>
@@ -65,7 +72,6 @@ export function Workout({
             {b.notes && <p>{b.notes}</p>}
           </section>
         ))}
-        <p>Set details saved. Rep totals, volume and records are pending.</p>
         <button className="primary" onClick={back}>
           Done
         </button>

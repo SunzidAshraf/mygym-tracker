@@ -4,6 +4,7 @@ import type { Journal, Store } from "./data";
 import { localDate } from "./calendar";
 import { describe, newBlock, type Session } from "./session";
 import { SetRows } from "./SetRows";
+import { SessionMetrics } from "./Metrics";
 
 type Props = {
   data: Journal;
@@ -164,6 +165,7 @@ export function History({ data, store, back, guard }: Props) {
           ) : (
             <>
               <h2>{current.name}</h2>
+              <SessionMetrics session={current} history={data.history} />
               {previous ? (
                 <button aria-pressed={compare} onClick={() => toggle(!compare)}>
                   {compare

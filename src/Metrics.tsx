@@ -1,0 +1,177 @@
+import { useMemo, useState } from "react";
+import { Trophy } from "lucide-react";
+import { dateOf } from "./calendar";
+import {
+  kg,
+  description,
+  personalBests,
+  totals,
+  type Milestone,
+} from "./stats";
+import type { Session } from "./session";
+
+export function Timeline({ events }: { events: Milestone[] }) {
+  const [limit, setLimit] = useState(20);
+  return (
+    <>
+      {events.slice(0, limit).map((e, i) => (
+        <div className="record" key={i}>
+          <div>
+            {e.name}
+            <em>{description(e)}</em>
+          </div>
+          <time dateTime={e.day}>
+            {dateOf(e.day).toLocaleDateString("en", {
+              day: "numeric",
+              month: "short",
+              year: "2-digit",
+            })}
+          </time>
+        </div>
+      ))}
+      {events.length > limit && (
+        <button onClick={() => setLimit(limit + 20)}>More records</button>
+      )}
+    </>
+  );
+}
+export function Metrics({ sessions }: { sessions: Session[] }) {
+  const summary = totals(sessions);
+  return (
+    <section className="panel summaryGrid" aria-label="Training totals">
+      <div>
+        <em>Work sets</em>
+        {summary.sets}
+      </div>
+      <div>
+        <em>Total reps</em>
+        {summary.reps}
+      </div>
+      <div>
+        <em>Volume</em>
+        {kg(summary.volume)}
+      </div>
+      <div>
+        <em>Best est. 1RM</em>
+        {summary.bestMax === null ? "—" : kg(summary.bestMax)}
+      </div>
+    </section>
+  );
+}
+export function SessionMetrics({
+  session,
+  history,
+}: {
+  session: Session;
+  history: Session[];
+}) {
+  // The finish screen may appear before the history subscription catches up.
+  const { timeline } = useMemo(
+    () =>
+      personalBests([...history.filter((s) => s.id !== session.id), session]),
+    [session, history],
+  );
+  const events = timeline.filter((e) => e.sessionId === session.id);
+  return (
+    <>
+      <Metrics sessions={[session]} />
+      {events.length > 0 && (
+        <section className="panel">
+          <h3>
+            <Trophy />
+            New PRs
+          </h3>
+          <Timeline events={events} />
+        </section>
+      )}
+    </>
+  );
+}
+export function Records({
+  history,
+  from,
+  today,
+}: {
+  history: Session[];
+  from: string;
+  today: string;
+}) {
+  const [id, select] = useState("");
+  const { bests, timeline } = useMemo(() => personalBests(history), [history]);
+  const events = timeline.filter(
+    (e) => e.day >= from && e.day <= today && (!id || id === e.key),
+  );
+  const selected = bests.find((x) => x.key === id);
+  return (
+    <>
+      <section className="panel">
+        <h3>
+          <Trophy />
+          Personal records
+        </h3>
+        {bests.length === 0 ? (
+          <p>Log a work set to establish your first baseline.</p>
+        ) : (
+          <>
+            <select
+              aria-label="Record exercise"
+              value={id}
+              onChange={(e) => select(e.target.value)}
+            >
+              <option value="">All exercises</option>
+              {bests.map((x) => (
+                <option key={x.key} value={x.key}>
+                  {x.name} · {x.kind}
+                </option>
+              ))}
+            </select>
+            {selected ? (
+              <>
+                <small>ALL-TIME BESTS</small>
+                {selected.heaviest !== null && (
+                  <p>Heaviest · {kg(selected.heaviest)}</p>
+                )}
+                {selected.bestMax !== null && (
+                  <p>Est. 1RM · {kg(selected.bestMax)}</p>
+                )}
+                {selected.volume !== null && (
+                  <p>Session volume · {kg(selected.volume)}</p>
+                )}
+                <details>
+                  <summary>Best reps</summary>
+                  {Object.entries(selected.repsByKg)
+                    .sort(([a], [b]) => Number(a) - Number(b))
+                    .map(([load, n]) => (
+                      <p key={load}>
+                        {n} reps
+                        {selected.kind === "Bodyweight"
+                          ? ""
+                          : " at " +
+                            kg(Number(load)) +
+                            (selected.kind === "Assisted" ? " assistance" : "")}
+                      </p>
+                    ))}
+                </details>
+              </>
+            ) : (
+              <em>
+                Select an exercise to see all-time bests, including baselines.
+              </em>
+            )}
+          </>
+        )}
+      </section>
+      <section className="panel">
+        <h3>PR timeline</h3>
+        {events.length ? (
+          <Timeline key={id + from} events={events} />
+        ) : (
+          <p>
+            No new records in this range. First results and ties don’t trigger
+            PRs.
+          </p>
+        )}
+      </section>
+    </>
+  );
+}

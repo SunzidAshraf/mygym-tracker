@@ -14,6 +14,9 @@ A personal Android-friendly gym journal for training with one hand and unreliabl
 
 ## Working features
 
+- Workout summaries show counted sets, reps, volume and estimated one-rep maximum. Progress includes a record timeline, all-time bests and an estimated strength chart.
+- Scheduled-day streaks and a backup reminder after 14 days. Edits and deletions automatically update the records.
+
 - Home shows the daily plan, weekly activity, total workouts, distinct training days this month and the latest workout.
 - Progress shows weekly and monthly counts, working weights and sets by muscle group. Filter by calendar week, month, year or all time. Optional daily body weight entries are included in JSON backups.
 - New demo journals contain eight weeks of sample training. Existing demo journals keep their contents after upgrade.
@@ -47,7 +50,7 @@ npm run build
 npm run preview
 ```
 
-Open the printed localhost address. In another terminal run `npm run e2e` with Chrome installed. The tests use fresh browser contexts. To run the separate learning exercise use `npx vitest run practice`. It is intentionally red until the author fills in the functions.
+Open the printed localhost address. In another terminal run `npm run e2e` with Chrome installed. The tests use fresh browser contexts. The calculation and record tests run with npm test.
 
 ## Architecture and decisions
 
@@ -63,8 +66,8 @@ Keep exports outside the repository. JSON backups are readable plaintext. Git ig
 
 ## Known limits
 
-The browser can deny persistent storage. Clearing site data removes local copies. Export before switching devices, browsers or hosts. Use one workout tab at a time. The timer follows the device clock and has no background alarm. Physical Android testing is pending. Summary totals and reminders await the author's calculations. The device time zone determines workout dates. PRs, streaks, estimated 1RM and volume await the practice functions. The PR tab explains this limitation. The screenshots use isolated test data.
+The browser can deny persistent storage. Clearing site data removes local copies. Export before switching devices, browsers or hosts. Use one workout tab at a time. The timer follows the device clock and has no background alarm. Physical Android testing is pending. Estimates use Epley for 2–12 reps. Journal dates use the device time zone. The screenshots use isolated test data.
 
 ## How I used AI
 
-I specified the workflows, calculation rules and acceptance criteria. Codex generated the first implementation, tests, illustration and documentation. I reserved the calculation implementations for my own practice and will request review before integrating them. See [LEARNING.md](LEARNING.md).
+I specified the workflows, calculation rules and acceptance criteria. Codex generated the first implementation, tests, illustration and documentation. I asked Codex to implement the calculations after defining their acceptance examples. The formulas, sources and trade-offs are in [LEARNING.md](LEARNING.md).

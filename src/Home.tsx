@@ -1,4 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { personalBests, scheduledStreak } from "./stats";
+import { Timeline } from "./Metrics";
+import { backupDue } from "./calculations";
 import {
   House,
   CalendarDays,
@@ -80,7 +83,32 @@ export function Home({
   const today = useToday();
   const week = periodStart("Week", today);
   const plan = planned(data.calendar, today);
-  const rows = activity(data.history, "All", today);
+  const rows = useMemo(
+    () => activity(data.history, "All", today),
+    [data.history, today],
+  );
+  const run = scheduledStreak(data, new Set(rows.map((r) => r.day)), today);
+  const latest = useMemo(
+    () => personalBests(data.history).timeline.slice(0, 3),
+    [data.history],
+  );
+  const [now, refresh] = useState(Date.now);
+  useEffect(() => {
+    function check() {
+      refresh(Date.now());
+    }
+    const timer = setInterval(check, 60000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, []);
+  const due = backupDue(
+    Date.parse(data.created),
+    data.lastBackup ? Date.parse(data.lastBackup) : null,
+    now,
+  );
   const month = new Set(
     rows.filter((r) => r.day.startsWith(today.slice(0, 7))).map((r) => r.day),
   );
@@ -103,6 +131,14 @@ export function Home({
           <Settings />
         </button>
       </header>
+      {due && (
+        <button className="row" onClick={settings}>
+          <span>
+            Backup due<em>Keep a fresh JSON copy of your journal.</em>
+          </span>
+          <ChevronRight />
+        </button>
+      )}
       <section className="today">
         <small>
           {dateOf(today)
@@ -138,6 +174,9 @@ export function Home({
       <div className="panel">
         <div className="heading">
           <h3>This week</h3>
+          <em>
+            Streak · {run} {run === 1 ? "day" : "days"}
+          </em>
           <button aria-label="Open calendar" onClick={() => go("schedule")}>
             <ChevronRight />
           </button>
@@ -193,11 +232,15 @@ export function Home({
         <h3>
           <Trophy size={18} /> Latest PRs
         </h3>
-        <p>
-          {rows.length
-            ? "PR and streak calculations are pending."
-            : "Your first workout will set a baseline."}
-        </p>
+        {latest.length ? (
+          <Timeline events={latest} />
+        ) : (
+          <p>
+            {rows.length
+              ? "First results set your baselines. Improvements appear here."
+              : "Your first workout will set a baseline."}
+          </p>
+        )}
       </div>
     </>
   );

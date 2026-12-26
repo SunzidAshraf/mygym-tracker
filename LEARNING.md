@@ -8,16 +8,23 @@ Try moving Bench Press down one position in the demo. Editor changes an ordered 
 
 Open src/data.test.ts to see the backup round trip. Tests wipe a simulated database. Playwright uses a temporary Chrome profile to exercise the real interface. Never use personal storage for a wipe test.
 
-## Your first exercise
+## How the calculations work
 
-1. Read practice/calculations.test.ts. Each expect describes a result. The tests supply the inputs.
-2. Open practice/calculations.ts. Keep each function name, parameter list and return type. Replace one throw at a time.
-3. Start with backupDue. Run `npx vitest run practice -t "backup reminder"`. The numbers are milliseconds. A missing last backup is represented by null. Use the supplied time so the test never depends on today's date.
-4. Next try estimatedMax. The one-rep rule is special. Epley applies from two through twelve reps. Avoid rounding until display.
-5. For summarize, first decide which sets qualify. The kind field tells TypeScript which properties exist. The bench example should finish with 30 reps, 1,460 kg and 76 kg. Run `npx vitest run practice`.
-6. Ask for a review of the saved file. After review, move the passing functions and tests into src for the regular test suite and connect the reminder. No need to finish everything before asking for help.
+Follow a set from src/stats.ts into src/calculations.ts. The first file converts stored text like 2,5 to a number. The second gets numbers, returns a summary and never writes to the database. That makes it a pure function. You can check its results with npm test.
 
-A pure function takes inputs and returns a result without changing the database, reading a clock or modifying the original sets. That makes errors easy to reproduce.
+| Bench press | Reps | Volume | Estimated maximum |
+|---|---:|---:|---:|
+| 40 kg | 12 | 480 kg | 56 kg |
+| 50 kg | 10 | 500 kg | 66.667 kg |
+| 60 kg | 8 | 480 kg | 76 kg |
+| **Session** | **30** | **1,460 kg** | **76 kg** |
+
+- Add the reps of completed non-warm-up sets. Drop sets count. Cardio contributes a completed set and keeps its time and distance separate. This matches the distinction between [set types](https://help.hevyapp.com/hc/en-us/articles/34896293707927-Set-Types-in-Hevy-Explained-Drop-Sets-Warm-Up-Sets-and-More) and our choice to [exclude warm-ups](https://www.hevyapp.com/features/workout-settings/).
+- Multiply load by reps for each weighted set and add the products. This is [volume load](https://pubmed.ncbi.nlm.nih.gov/23715257/). We use the entered weight of one dumbbell. [Other trackers may combine both](https://help.hevyapp.com/hc/en-us/articles/43572343844247-How-Hevy-Trainer-Settings-Work). Grams avoid decimal rounding errors when comparing ties.
+- Estimate one-repetition maximum using [Epley as documented by the Royal College of Physicians](https://www.rcp.ac.uk/media/j1llw4ul/pr_faqs_v51_aug_2025.pdf#page=18). Multiply weight by (1 + reps / 30). MyGym uses the actual load for a single and applies this estimate to 2–12 reps. More reps still count toward volume. An estimate is uncertain, especially when the set was easy. Compare the same exercise over time.
+- In src/records.ts, group sets by exercise and session. Compare each session with prior results in chronological order. Track the heaviest set, best reps for each load, highest estimated maximum and highest session volume per exercise. Each first result is a silent baseline. Only strict improvements generate events. [Hevy describes comparable records](https://help.hevyapp.com/hc/en-us/articles/35649367857175-Personal-Records-PRs-and-Set-Records-Explained-How-They-Work-in-the-Hevy-App). MyGym compares bodyweight reps and compares assisted reps at the same assistance. [Assistance is not load lifted](https://help.hevyapp.com/hc/en-us/articles/34380762441111-Assisted-Bodyweight-Exercises-How-it-Calculates-Volume-and-PRs).
+- Count consecutive completed scheduled dates. A missed date resets the count after midnight. Skip rest days, unscheduled sessions and an unfinished today. Compare this with [scheduled habit streaks](https://streaks.app/guides/habit-tracker-missed-days/).
+- Show a backup reminder after 14 elapsed days from creation or the last confirmed backup. The app uses [elapsed milliseconds](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date). The two-week interval is a product choice. [Backup frequency depends on how often data changes](https://www.cyber.gov.au/publication/personal-cyber-security-handbook/secure-your-devices).
 
 ## Phase 2 · Workout logging
 
@@ -29,20 +36,9 @@ Finishing stores exercise names, types and sets together. This duplication keeps
 
 Practice question — why is a prefilled set still unchecked? Look for the difference between lastSets and newSet in src/session.ts.
 
-## Later phases
-
-- **Phase 3** still needs the record and streak calculations.
-- **Phase 4** displays recorded data. Calculated metrics depend on the practice functions.
-
 ## Interview practice
 
 Explain why an offline cache cannot replace a backup. Then explain what happens if two tabs save different edits to the same routine. Point to the test that protects each decision.
-
-## Suggested commits
-
-- `feat: build offline exercise library with isolated demo and validated backups`
-- `test: define backup reminder and workout calculation contracts`
-- After review, `feat: add tested backup reminders and session calculations`
 
 ## Phase 3 · Schedule and history
 
@@ -52,7 +48,7 @@ Routine labels are snapshots. The workout launcher uses the current exercise lis
 
 History sorts by workout start time. Comparison uses the immediately preceding session regardless of the date filter. Exercises match by ID and type. Changes to a finished session require Save, while live workouts autosave. A stale history editor cannot overwrite a newer version of the journal.
 
-Try the six new tests with npx vitest run practice/records.test.ts. They are intentionally failing. Implement streak first, then records in practice/records.ts. Decide how to distinguish the initial baseline from an improvement. Check the deletion case by supplying the remaining sessions to the same function. No PR table needs to be maintained.
+Run npx vitest run src/records.test.ts to see how records change when the best session is removed.
 
 ## Phase 4 · Dashboard and progress
 
@@ -62,7 +58,7 @@ The chart plots actual loads in set order. A lighter drop set can lower the line
 
 The optional weight log allows one entry per local date. Saving again asks before replacing it. Dexie v4 adds an empty weight log to old databases. Only new demo journals receive sample sessions.
 
-Study the migration test in src/data.test.ts and the offline test in e2e/dashboard.spec.ts. After reviewing the practice exercises, integrate the reminder, session summaries, PRs and streaks and move their tests into the application suite.
+Study the migration test in src/data.test.ts and the offline test in e2e/dashboard.spec.ts. The browser tests in e2e/metrics.spec.ts verify the summary, PR deletion and backup reminder through the interface.
 
 ## Recovery and performance fixes
 

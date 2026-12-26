@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Trophy, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
+import { Metrics, Records } from "./Metrics";
+import { estimatedMax } from "./calculations";
 import type { Journal, Store } from "./data";
 import {
   activity,
@@ -112,6 +114,7 @@ export function Progress({ data, store }: Props) {
   const [range, select] = useState<RangeName>("Month");
   const [tab, view] = useState("Training");
   const [id, pick] = useState("");
+  const [estimate, setEstimate] = useState(false);
   const [unit, group] = useState<"Week" | "Month">("Week");
   const rows = activity(data.history, range, today);
   const sets = rows.flatMap((r) => r.sets.map((s) => ({ ...s, day: r.day })));
@@ -120,7 +123,13 @@ export function Progress({ data, store }: Props) {
   const current = names.has(id) ? id : weighted[0]?.block.id;
   const points = weighted
     .filter((s) => s.block.id === current)
-    .map((s) => [s.day, Number(s.entry.first.replace(",", "."))] as const);
+    .flatMap((s): Point[] => {
+      const load = Number(s.entry.first.replace(",", "."));
+      const value = estimate
+        ? estimatedMax(load, Number(s.entry.second))
+        : load;
+      return value === null ? [] : [[s.day, Number(value.toFixed(3))]];
+    });
   const groups = [...new Set(sets.map((s) => s.block.group))]
     .map(
       (name) =>
@@ -168,18 +177,10 @@ export function Progress({ data, store }: Props) {
       {tab === "Body weight" ? (
         <Weight data={data} store={store} from={from} today={today} />
       ) : tab === "PRs" ? (
-        <section className="panel">
-          <h3>
-            <Trophy /> Personal records
-          </h3>
-          <p>
-            {rows.length
-              ? "Record calculations are pending. Your completed sets are saved in History."
-              : "No workouts in this range. Your first session sets the baseline."}
-          </p>
-        </section>
+        <Records history={data.history} from={from} today={today} />
       ) : (
         <>
+          <Metrics sessions={rows.map((r) => r.session)} />
           <section className="panel">
             <div className="heading">
               <h3>{rows.length} workouts</h3>
@@ -213,7 +214,25 @@ export function Progress({ data, store }: Props) {
                     </option>
                   ))}
                 </select>
-                <em>Weight per completed work set, in order</em>
+                <nav>
+                  <button
+                    aria-pressed={!estimate}
+                    onClick={() => setEstimate(false)}
+                  >
+                    Working kg
+                  </button>
+                  <button
+                    aria-pressed={estimate}
+                    onClick={() => setEstimate(true)}
+                  >
+                    Est. 1RM
+                  </button>
+                </nav>
+                <em>
+                  {estimate
+                    ? "Single reps use the logged weight. Sets of 2–12 use Epley."
+                    : "Weight per completed work set, in order"}
+                </em>
                 <Plot points={points} units="kg" />
               </>
             ) : (
@@ -225,7 +244,10 @@ export function Progress({ data, store }: Props) {
             <Bars items={groups} />
             <em>Warm-ups and incomplete sets excluded.</em>
           </section>
-          <em>Total volume and estimated 1RM are pending.</em>
+          <em>
+            Volume uses the load entered per set. Est. 1RM is a projection, not
+            a target.
+          </em>
         </>
       )}
     </>
