@@ -31,6 +31,17 @@ test("offline settings, restore preview and custom weight buttons", async ({
     /Current journal[\s\S]*Increment: 5 kg[\s\S]*Backup file[\s\S]*Increment: 1.25 kg/,
   );
   await p.reload();
+  await click("Settings");
+  const previous = p.waitForEvent("download");
+  await click("Download previous journal");
+  const recovery = await (await previous).path();
+  p.once("dialog", (d) => d.accept());
+  await p.locator("input[type=file]").setInputFiles(recovery);
+  await expect(step).toHaveValue("5");
+  p.once("dialog", (d) => d.accept());
+  await p.locator("input[type=file]").setInputFiles(path);
+  await expect(step).toHaveValue("1.25");
+  await click("Back");
   await click("Start workout");
   await click("Start empty workout");
   await p

@@ -404,19 +404,23 @@ function Preferences({
       .then(set)
       .catch(() => {});
   }, []);
+  const recovery = useLiveQuery(() => store.beforeRestore(), [store]);
+  function downloadJSON(snapshot: Journal, prefix: string) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(
+      new Blob([JSON.stringify(snapshot, null, 2)], {
+        type: "application/json",
+      }),
+    );
+    a.download = "mygym-" + data.mode + "-" + prefix + Date.now() + ".json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
   async function backup() {
     try {
       const current = await store.read();
       const snapshot = store.backup(current);
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(
-        new Blob([JSON.stringify(snapshot, null, 2)], {
-          type: "application/json",
-        }),
-      );
-      a.download = "mygym-" + data.mode + "-" + Date.now() + ".json";
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      downloadJSON(snapshot, "");
       if (confirm("Check Downloads. Did the JSON file save successfully?")) {
         await store.save(current, snapshot);
         status("Backup date saved.");
@@ -453,12 +457,12 @@ function Preferences({
               " journal, including the schedule?",
             "Current journal\n" + describe(current),
             "Backup file\n" + describe(next),
-            "This cannot be undone. Export your current journal first if you want to keep it.",
+            "The current journal will become your local recovery copy. This replaces any earlier recovery copy.",
           ].join("\n\n"),
         )
       )
         return;
-      await store.save(current, next);
+      await store.save(current, next, { keepPrevious: true });
       status("Journal restored.");
     } catch (e) {
       status(String(e));
@@ -478,13 +482,17 @@ function Preferences({
         {data.lastBackup ? new Date(data.lastBackup).toLocaleString() : "Never"}
       </p>
       <p>
-        Keep a copy outside your browser. Clearing site data removes both
-        journals.
+        Your journal stays on this device in this browser. Restore opens a MyGym
+        JSON file locally. No workout data is uploaded.
       </p>
       <button className="primary" onClick={backup}>
         <Download />
         Export JSON
       </button>
+      <p>
+        Check Downloads for your JSON file. Keep it private. Clearing site data
+        removes both journals and their local recovery copies.
+      </p>
       {data.history.length > 0 && (
         <button
           onClick={async () => {
@@ -524,6 +532,27 @@ function Preferences({
         />
       </label>
       <p role="status">{message}</p>
+      {recovery && (
+        <section className="panel">
+          <h3>Before your last restore</h3>
+          <p>
+            Download your previous journal and choose Restore JSON to bring it
+            back. The next restore replaces this copy.
+          </p>
+          <button
+            onClick={() => {
+              try {
+                downloadJSON(recovery, "before-restore-");
+              } catch (e) {
+                status(String(e));
+              }
+            }}
+          >
+            <Download />
+            Download previous journal
+          </button>
+        </section>
+      )}
       <section className="panel">
         <h3>Workout settings</h3>
         <label>

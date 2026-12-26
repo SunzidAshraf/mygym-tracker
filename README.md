@@ -62,7 +62,7 @@ Vite builds relative asset URLs for a repository subpath. Workbox caches the app
 
 Open the site online and check **Settings → Offline access ready** before leaving coverage. In Android Chrome, choose **Add to Home screen**. Use **Check for updates** while online. Finish any active session before applying a waiting update.
 
-Save a JSON backup outside the browser and check that the file downloaded before confirming. Restore validates the file and shows the current and incoming journal summaries. Confirming replaces the entire selected journal, including the schedule and active session. CSV is for analysis only.
+Save a JSON backup outside the browser and check that the file downloaded before confirming. Restore validates the file and shows the current and incoming journal summaries. Confirming replaces the entire selected journal, including the schedule and active session. The app also keeps one local copy of the previous journal during restore. To recover it, choose **Download previous journal**, then **Restore JSON** and select that download. Each confirmed restore replaces this recovery copy. Clearing browser data removes it along with the journal. CSV is for analysis only.
 
 ## Deployment and privacy
 

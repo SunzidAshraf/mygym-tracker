@@ -293,13 +293,34 @@ export class Store {
       return done;
     });
   }
-  async save(previous: Journal, next: unknown) {
+  async beforeRestore() {
+    return this.db.transaction("r", this.library, this.drafts, async () => {
+      const base = await this.library.get("beforeRestore");
+      if (!base) return null;
+      const active = await this.drafts.get("beforeRestore");
+      return validate({ ...base, active: active ?? null }, this.mode);
+    });
+  }
+  async save(
+    previous: Journal,
+    next: unknown,
+    options = { keepPrevious: false },
+  ) {
+    // Normalize field order before comparing the two snapshots.
+    const expected = validate(previous, this.mode);
     const valid = validate(next, this.mode);
     await this.db.transaction("rw", this.library, this.drafts, async () => {
-      if (JSON.stringify(await this.read()) !== JSON.stringify(previous))
+      if (JSON.stringify(await this.read()) !== JSON.stringify(expected))
         throw Error(
           "Data changed in another window. Reopen this screen and try again.",
         );
+      // Keep the recovery copy and the replacement in one atomic transaction.
+      if (options.keepPrevious) {
+        const { active, ...base } = expected;
+        await this.library.put(base, "beforeRestore");
+        if (active) await this.drafts.put(active, "beforeRestore");
+        else await this.drafts.delete("beforeRestore");
+      }
       const { active, ...base } = valid;
       await this.library.put(base, "journal");
       if (active) await this.drafts.put(active, "current");

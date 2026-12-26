@@ -137,6 +137,23 @@ test("bodyweight, assisted and cardio fields are distinct", () => {
     expect(validEntry(b, x)).toBe(kind !== "Bodyweight");
   }
 });
+test("restore keeps one separate recovery journal including any draft", async () => {
+  const j = await personal.read();
+  const original = { ...j, active: start(j, j.routines[0]) };
+  await personal.save(j, original);
+  expect(await personal.beforeRestore()).toBeNull();
+  await personal.save(original, j, { keepPrevious: true });
+  expect(await personal.beforeRestore()).toEqual(original);
+  expect(await demo.beforeRestore()).toBeNull();
+  await expect(personal.save(j, {}, { keepPrevious: true })).rejects.toThrow();
+  await expect(
+    personal.save(original, j, { keepPrevious: true }),
+  ).rejects.toThrow();
+  expect(await personal.beforeRestore()).toEqual(original);
+  await personal.save(j, original, { keepPrevious: true });
+  expect(await personal.beforeRestore()).toEqual(j);
+  expect(await personal.read()).toEqual(original);
+});
 let personal = new Store("personal");
 let demo = new Store("demo");
 test("v3 schedule and journal survive adding the optional weight log", async () => {
