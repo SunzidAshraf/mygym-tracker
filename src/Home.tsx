@@ -1,3 +1,4 @@
+import { Logo, DumbbellArt } from "./Brand";
 import { useState, useEffect, useMemo } from "react";
 import { personalBests, scheduledStreak } from "./stats";
 import { Timeline } from "./Metrics";
@@ -93,7 +94,11 @@ export function Home({
     () => activity(data.history, "All", today),
     [data.history, today],
   );
-  const run = scheduledStreak(data, new Set(rows.map((r) => r.day)), today);
+  const outdoorDays = new Set(
+    rows.filter((r) => r.session.outdoor).map((r) => r.day),
+  );
+  const gym = rows.filter((r) => !r.session.outdoor);
+  const run = scheduledStreak(data, new Set(gym.map((r) => r.day)), today);
   const latest = useMemo(
     () => personalBests(data.history).timeline.slice(0, 3),
     [data.history],
@@ -116,7 +121,7 @@ export function Home({
     now,
   );
   const month = new Set(
-    rows.filter((r) => r.day.startsWith(today.slice(0, 7))).map((r) => r.day),
+    gym.filter((r) => r.day.startsWith(today.slice(0, 7))).map((r) => r.day),
   );
   const last = rows.at(-1);
   const completed = dayState(data, today, today) === "Completed";
@@ -142,10 +147,7 @@ export function Home({
     <>
       <header className="brand">
         <div>
-          <strong>
-            <img width="38" src="./icon-192.png" alt="" />
-            MyGym <i>Tracker</i>
-          </strong>
+          <Logo />
         </div>
         <button aria-label="Library" onClick={() => go("library")}>
           <BookOpen />
@@ -172,7 +174,7 @@ export function Home({
             })
             .toUpperCase()}
         </small>
-        <img src="./bell.svg" alt="" />
+        <DumbbellArt />
         <h2>
           {data.active
             ? "In session"
@@ -216,7 +218,13 @@ export function Home({
             return (
               <div
                 key={day}
-                aria-label={day + " " + state}
+                aria-label={
+                  day +
+                  " " +
+                  state +
+                  (outdoorDays.has(key) ? " · Activity logged" : "")
+                }
+                data-sport={outdoorDays.has(key) || undefined}
                 className={state + (key === today ? " now" : "")}
               >
                 <em>{day.slice(0, 3)}</em>
@@ -238,7 +246,12 @@ export function Home({
           <h2>{rows.length}</h2>
         </section>
         <section className="panel">
-          <small>DAYS THIS MONTH</small>
+          <small>
+            GYM DAYS ·{" "}
+            {dateOf(today)
+              .toLocaleDateString("en", { month: "short" })
+              .toUpperCase()}
+          </small>
           <h2>{month.size}</h2>
         </section>
       </div>
@@ -250,7 +263,9 @@ export function Home({
           {last ? last.session.name : "Workout history"}
           <em>
             {last
-              ? "Last workout · " + dateOf(last.day).toLocaleDateString()
+              ? (last.session.outdoor
+                  ? "Last activity · "
+                  : "Last workout · ") + dateOf(last.day).toLocaleDateString()
               : "Finished sessions appear here"}
           </em>
         </span>

@@ -32,6 +32,7 @@ export const session = z
     id: z.uuid(),
     revision: z.uuid(),
     name: z.string().min(1).max(80),
+    outdoor: z.literal(true).optional(),
     started: timestamp,
     ended: timestamp.nullable(),
     timer: z.strictObject({
@@ -43,6 +44,12 @@ export const session = z
   })
   .refine(
     (s) =>
+      (!s.outdoor ||
+        (s.ended !== null &&
+          s.blocks.length === 1 &&
+          s.blocks[0].kind === "Cardio" &&
+          s.blocks[0].sets.length === 1 &&
+          s.blocks[0].sets.some((x) => x.completed && x.type !== "Warm-up"))) &&
       (s.ended === null || s.ended >= s.started) &&
       !s.blocks[0]?.linked &&
       new Set(s.blocks.map((b) => b.id)).size === s.blocks.length &&
@@ -57,7 +64,8 @@ export const resetTimer = { deadline: null, left: 90000 };
 export function validEntry(b: Block, x: Entry) {
   const number = (v: string) =>
     /^\d+([.,]\d+)?$/.test(v) ? Number(v.replace(",", ".")) : NaN;
-  if (b.kind === "Cardio") return number(x.first) > 0 && number(x.second) >= 0;
+  if (b.kind === "Cardio")
+    return number(x.first) > 0 && (x.second === "" || number(x.second) >= 0);
   return (
     /^\d+$/.test(x.second) &&
     Number(x.second) > 0 &&
@@ -126,7 +134,8 @@ export function start(j: Journal, r?: Routine): Session {
   };
 }
 export function describe(b: Block, x: Entry, unit: Unit = "kg") {
-  if (b.kind === "Cardio") return x.first + " min · " + x.second + " km";
+  if (b.kind === "Cardio")
+    return x.first + " min" + (x.second ? " · " + x.second + " km" : "");
   if (b.kind === "Bodyweight") return x.second + " reps";
   return (
     loadText(x, unit) +

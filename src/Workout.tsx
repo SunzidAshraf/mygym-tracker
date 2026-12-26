@@ -1,3 +1,5 @@
+import { ActivityLog } from "./ActivityLog";
+import { Footprints, ChevronRight } from "lucide-react";
 import { Editor } from "./Editor";
 import { useState, useRef, useEffect, useMemo } from "react";
 import {
@@ -34,6 +36,32 @@ export function Workout({
   back,
   library,
 }: Props & { library: () => void }) {
+  const [logging, setLogging] = useState(false);
+  useEffect(() => {
+    if (!creating) setLogging(false);
+  }, [creating]);
+  const [saved, notify] = useState("");
+  function openLog() {
+    if (!canLeave.current()) return;
+    notify("");
+    create(true);
+    setLogging(true);
+    window.scrollTo(0, 0);
+  }
+  const activityButton = (
+    <>
+      <button className="row" aria-label="Log activity" onClick={openLog}>
+        <b>
+          <Footprints />
+        </b>
+        <span>
+          Log activity<em>Running, marathon, football & more</em>
+        </span>
+        <ChevronRight />
+      </button>
+      {saved && <p role="status">{saved} saved to History.</p>}
+    </>
+  );
   const plan = planned(data.calendar, localDate());
   const today = data.routines.find((r) => r.id === plan?.id && !r.archived);
   const [custom, setCustom] = useState<{ base: Journal; id: string }>();
@@ -53,6 +81,19 @@ export function Workout({
       setBusy(false);
     }
   }
+  if (logging && creating)
+    return (
+      <ActivityLog
+        data={data}
+        store={store}
+        close={(name) => {
+          notify(name ?? "");
+          setLogging(false);
+          create(false);
+          window.scrollTo(0, 0);
+        }}
+      />
+    );
   if (summary) {
     const count = summary.blocks.filter((b) =>
       b.sets.some((x) => x.completed && x.type !== "Warm-up"),
@@ -121,6 +162,7 @@ export function Workout({
         store={store}
         data={data}
         back={back}
+        activityButton={activityButton}
         initial={data.active}
         finish={show}
       />
@@ -150,6 +192,7 @@ export function Workout({
         <Plus />
         Start empty workout
       </button>
+      {activityButton}
       <button onClick={library}>Library</button>
       <h3>Choose a routine</h3>
       {data.routines
@@ -270,6 +313,7 @@ function Clock({ s, set }: { s: Session; set: (t: Session["timer"]) => void }) {
 }
 
 function Logger({
+  activityButton,
   canLeave,
   create,
   store,
@@ -277,7 +321,11 @@ function Logger({
   initial,
   back,
   finish,
-}: Props & { initial: Session; finish: (s: Session) => void }) {
+}: Props & {
+  activityButton: React.ReactNode;
+  initial: Session;
+  finish: (s: Session) => void;
+}) {
   const [s, render] = useState(initial);
   const [status, update] = useState("Saved");
   const [error, report] = useState("");
@@ -452,7 +500,7 @@ function Logger({
                   type: "application/json",
                 }),
               );
-              a.download = "mygym-recovery.json";
+              a.download = "outlift-recovery.json";
               a.click();
               setTimeout(() => URL.revokeObjectURL(a.href), 60000);
             }}
@@ -571,6 +619,7 @@ function Logger({
         Enter {data.unit} per dumbbell. Use assisted {data.unit} for assisted
         exercises. Tap a set number for warm-ups and drops.
       </p>
+      {activityButton}
       <button onClick={() => exit("discard")}>Discard workout</button>
       <div className="dock">
         {work.length > 0 && (

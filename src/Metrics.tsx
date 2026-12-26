@@ -1,3 +1,4 @@
+import { cardioTotals } from "./outdoors";
 import { WeightUnit } from "./units";
 import { useContext, useMemo, useState } from "react";
 import { Trophy } from "lucide-react";
@@ -41,24 +42,42 @@ export function Metrics({ sessions }: { sessions: Session[] }) {
   const unit = useContext(WeightUnit);
   const kg = (n: number) => formatWeight(n, unit);
   const summary = totals(sessions);
+  const cardio = cardioTotals(sessions);
+  const onlyCardio = cardio.entries > 0 && summary.sets === cardio.entries;
   return (
     <section className="panel summaryGrid" aria-label="Training totals">
-      <div>
-        <em>Work sets</em>
-        {summary.sets}
-      </div>
-      <div>
-        <em>Total reps</em>
-        {summary.reps}
-      </div>
-      <div>
-        <em>Volume</em>
-        {kg(summary.volume)}
-      </div>
-      <div>
-        <em>Best est. 1RM</em>
-        {summary.bestMax === null ? "—" : kg(summary.bestMax)}
-      </div>
+      {!onlyCardio && (
+        <>
+          <div>
+            <em>Work sets</em>
+            {summary.sets}
+          </div>
+          <div>
+            <em>Total reps</em>
+            {summary.reps}
+          </div>
+          <div>
+            <em>Volume</em>
+            {kg(summary.volume)}
+          </div>
+          <div>
+            <em>Best est. 1RM</em>
+            {summary.bestMax === null ? "—" : kg(summary.bestMax)}
+          </div>
+        </>
+      )}
+      {cardio.entries > 0 && (
+        <>
+          <div>
+            <em>Cardio time</em>
+            {cardio.minutes} min
+          </div>
+          <div>
+            <em>Distance</em>
+            {cardio.distances ? cardio.km + " km" : "—"}
+          </div>
+        </>
+      )}
     </section>
   );
 }

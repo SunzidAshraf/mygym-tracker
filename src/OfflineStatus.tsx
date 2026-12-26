@@ -17,7 +17,7 @@ export function OfflineStatus({ active }: { active: boolean }) {
       setReady(Boolean(registration.active));
       setWaiting(registration.waiting);
       if (installing?.state === "activated") {
-        setMessage("Update installed. Reopen MyGym to use it.");
+        setMessage("Update installed. Reopen Outlift to use it.");
       } else if (installing?.state === "redundant") {
         setMessage("Update interrupted. Try again when online.");
       }
@@ -73,7 +73,9 @@ export function OfflineStatus({ active }: { active: boolean }) {
     setTimeout(() => {
       navigator.serviceWorker.removeEventListener("controllerchange", onChange);
       setBusy(false);
-      setMessage("Close all MyGym tabs and reopen the app to finish updating.");
+      setMessage(
+        "Close all Outlift tabs and reopen the app to finish updating.",
+      );
     }, 8000);
   }
   return (
@@ -93,7 +95,7 @@ export function OfflineStatus({ active }: { active: boolean }) {
           <p>
             {active
               ? "Finish your workout before updating."
-              : "An update is ready. Close other MyGym tabs first."}
+              : "An update is ready. Close other Outlift tabs first."}
           </p>
           <button onClick={apply} disabled={active || busy}>
             Update and reload

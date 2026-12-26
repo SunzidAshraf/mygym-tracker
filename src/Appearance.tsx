@@ -1,3 +1,4 @@
+import { favicon } from "./Brand";
 import {
   useState,
   useLayoutEffect,
@@ -58,6 +59,10 @@ export function ThemeProvider({
       const root = document.documentElement;
       root.dataset.theme = light ? "light" : "dark";
       const accent = colors[prefs.accent] ?? colors[0];
+      root.style.setProperty("--art", accent[1]);
+      document
+        .querySelector('link[rel="icon"]')
+        ?.setAttribute("href", favicon(accent[1]));
       root.style.setProperty("--accent", accent[light ? 2 : 1]);
       document
         .querySelector('meta[name="theme-color"]')
@@ -156,7 +161,7 @@ export function AppearanceSettings({ mode }: { mode: Mode }) {
           >
             <div style={{ opacity: url ? 1 - prefs.visibility / 100 : 0 }} />
             <section>
-              <span>MyGym Tracker</span>
+              <span>Outlift</span>
               <span>
                 <Check />
                 Saved

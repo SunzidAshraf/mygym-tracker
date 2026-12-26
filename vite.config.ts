@@ -15,8 +15,8 @@ export default defineConfig({
   plugins: [
     VitePWA({
       manifest: {
-        name: "MyGym Tracker",
-        short_name: "MyGym",
+        name: "Outlift",
+        short_name: "Outlift",
         start_url: "./",
         scope: "./",
         display: "standalone",

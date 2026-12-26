@@ -30,7 +30,9 @@ const defaults = {
 };
 const schema = z
   .strictObject({
-    app: z.literal("MyGym Tracker"),
+    app: z
+      .enum(["MyGym Tracker", "Outlift"])
+      .transform(() => "Outlift" as const),
     version: z.literal(6),
     unit: z.enum(["kg", "lb"]),
     restSeconds: z.int().min(1).max(3600),
@@ -133,7 +135,7 @@ export function starter(mode: Mode): Journal {
   plan("Shoulders", [16, 17, 18]);
   if (mode === "demo") plan("Demo · Full Body", [11, 6, 1, 16, 23]);
   const journal: Journal = {
-    app: "MyGym Tracker",
+    app: "Outlift",
     version: 6,
     ...structuredClone(defaults),
     weightStep: defaultStep,
@@ -193,7 +195,7 @@ export function validate(input: unknown, mode: Mode) {
   )
     input = { ...structuredClone(defaults), ...input, version: 6 };
   const result = schema.safeParse(input);
-  if (!result.success) throw Error("Invalid or unsupported MyGym backup.");
+  if (!result.success) throw Error("Invalid or unsupported Outlift backup.");
   if (result.data.mode !== mode)
     throw Error("This backup belongs to a different mode.");
   return result.data;

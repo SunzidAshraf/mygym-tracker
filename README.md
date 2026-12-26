@@ -1,10 +1,10 @@
-# MyGym Tracker
+# Outlift
 
 A personal Android-friendly gym journal for training with one hand and unreliable reception. Plan sessions and log workouts offline. Adjust individual dates and review your working sets over time.
 
 ## Live demo
 
-[Open MyGym Tracker on GitHub Pages](https://sunzidashraf.github.io/mygym-tracker/). Run the local production preview below and choose **Explore demo** to try an isolated sample library and workout history. Switch modes in Settings. Both modes persist on this device.
+[Open Outlift on GitHub Pages](https://sunzidashraf.github.io/mygym-tracker/). Run the local production preview below and choose **Explore demo** to try an isolated sample library and workout history. Switch modes in Settings. Both modes persist on this device.
 
 <img src="docs/welcome.png" width="240" alt="Welcome and mode choice"> <img src="docs/library.png" width="240" alt="Four starter routines"> <img src="docs/workout.png" width="240" alt="Offline set logging using test data">
 
@@ -17,6 +17,14 @@ A personal Android-friendly gym journal for training with one hand and unreliabl
 Open **Settings → Appearance**. Dark is the default. Light and System are also available, along with 18 accent colors. A photo can be selected offline, previewed, dimmed or removed. The app saves a resized copy locally. Personal and demo mode each have their own wallpaper. Display preferences are device-specific and excluded from journal exports.
 
 <img src="docs/appearance.png" width="240" alt="System theme, blue accent and wallpaper preview">
+
+## Sports and outdoor activities
+
+Use **Workout → Log activity** for running, marathons, football and other sports. Select **Other activity** to create your own. Enter the finish time, duration in minutes, optional distance in kilometres and notes. The race presets suggest an editable distance. This is a manual log without GPS. Save the form to add it to History, where you can edit or delete it.
+
+Progress shows time and distance plus an activity filter for duration trends. A separate activity counts toward total workouts without completing a planned gym session. Existing MyGym Tracker backups still open in Outlift.
+
+<img src="docs/outlift.png" width="240" alt="Outlift with the rose accent"> <img src="docs/activity.png" width="240" alt="Logging a football match">
 
 ## Working features
 

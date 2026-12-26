@@ -5,6 +5,7 @@ import { localDate } from "./calendar";
 import { loadText } from "./units";
 import { describe, newBlock, type Session } from "./session";
 import { SetRows } from "./SetRows";
+import { ActivityLog } from "./ActivityLog";
 import { SessionMetrics } from "./Metrics";
 
 type Props = {
@@ -91,6 +92,15 @@ export function History({ data, store, back, guard }: Props) {
       lock(false);
     }
   }
+  if (draft?.s.outdoor)
+    return (
+      <ActivityLog
+        original={draft.s}
+        store={store}
+        data={draft.base}
+        close={() => edit(undefined)}
+      />
+    );
   const available = data.exercises.filter(
     (e) => !e.archived && !current?.blocks.some((b) => b.id === e.id),
   );
@@ -124,7 +134,10 @@ export function History({ data, store, back, guard }: Props) {
             <button className="row" key={s.id} onClick={() => select(s.id)}>
               <span>
                 {s.name}
-                <em>{date(s)}</em>
+                <em>
+                  {s.outdoor ? "Activity · " : ""}
+                  {date(s)}
+                </em>
               </span>
               <ChevronRight />
             </button>
@@ -257,7 +270,7 @@ export function History({ data, store, back, guard }: Props) {
           })}
           {draft ? (
             <>
-              {available.length > 0 && (
+              {!current.outdoor && available.length > 0 && (
                 <select
                   aria-label="Add exercise"
                   value=""
@@ -314,11 +327,11 @@ export function History({ data, store, back, guard }: Props) {
                   edit({ base: data, s: current });
                 }}
               >
-                Edit workout
+                {current.outdoor ? "Edit activity" : "Edit workout"}
               </button>
               <button onClick={() => save(true)}>
                 <Trash2 />
-                Delete workout
+                {current.outdoor ? "Delete activity" : "Delete workout"}
               </button>
             </>
           )}

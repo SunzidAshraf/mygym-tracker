@@ -82,7 +82,7 @@ header.brand {
     radial-gradient(ellipse at 90% 45%, var(--glow), transparent 62%),
     linear-gradient(135deg, var(--panel), var(--surface));
 }
-.today img {
+.today .bell {
   position: absolute;
   z-index: -1;
   width: 51%;
@@ -274,7 +274,7 @@ header.brand {
   .brand strong {
     font-size: 17px;
   }
-  .brand img {
+  .brand .outlift svg {
     width: 29px;
   }
   .stats .panel {
@@ -288,7 +288,7 @@ header.brand {
   }
 }
 @media (min-width: 500px) {
-  .today img {
+  .today .bell {
     top: -5%;
     width: 46%;
     right: 0;

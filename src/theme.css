@@ -10,7 +10,7 @@
   --tint: color-mix(in srgb, var(--accent) 12%, var(--panel));
   --glow: color-mix(in srgb, var(--accent) 22%, transparent);
   --soft: color-mix(in srgb, var(--accent) 8%, var(--surface));
-  --pool: color-mix(in srgb, var(--water) 12%, var(--surface));
+  --pool: color-mix(in srgb, var(--accent) 12%, var(--surface));
   --pressed: color-mix(in srgb, var(--accent) 85%, black);
   accent-color: var(--accent);
   background: var(--page);
@@ -34,7 +34,7 @@
   box-shadow: 0 3px 14px #17212a0c;
 }
 [data-theme="light"] .bell,
-[data-theme="light"] .today img {
+[data-theme="light"] .today .bell {
   filter: drop-shadow(0 8px 5px #13201025);
 }
 :focus-visible {
@@ -245,5 +245,93 @@ textarea::placeholder {
   }
   .legend span {
     font-size: 11px;
+  }
+}
+.week [data-sport] span {
+  position: relative;
+}
+.week [data-sport] span::after {
+  content: "";
+  position: absolute;
+  bottom: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 4px;
+  width: 10px;
+  background: var(--accent);
+  border-radius: 4px;
+}
+:root {
+  --art: #b9ff39;
+}
+.outlift svg {
+  width: 40px;
+  height: 40px;
+  color: var(--accent);
+}
+strong.outlift {
+  font-size: 25px;
+  letter-spacing: -1.1px;
+  gap: 9px;
+}
+.outlift span {
+  display: inline;
+}
+.today .bell {
+  height: auto;
+  overflow: visible;
+}
+.hero .bell {
+  width: 100%;
+  overflow: visible;
+}
+.sports,
+.activityFields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.sports button {
+  flex-direction: column;
+  margin: 14px 0 0;
+  padding: 10px 2px;
+  gap: 4px;
+  font-size: 14px;
+}
+.sports button[aria-pressed="true"] {
+  background: var(--tint);
+  border-color: var(--accent);
+}
+.activityFields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.outdoor label {
+  min-width: 0;
+  font-size: 14px;
+}
+.outdoor input,
+.outdoor textarea,
+.outdoor select {
+  display: block;
+  min-width: 0;
+  margin: 6px 0 0;
+  font-size: 16px;
+}
+.outdoor textarea {
+  margin-bottom: 12px;
+}
+.outdoor input[type="datetime-local"] {
+  appearance: none;
+}
+@media (max-width: 360px) {
+  .outlift svg {
+    height: 30px;
+  }
+  strong.outlift {
+    font-size: 21px;
+    gap: 6px;
+  }
+  .outdoor .panel {
+    padding: 12px;
   }
 }

@@ -1,3 +1,4 @@
+import { Logo, DumbbellArt } from "./Brand";
 import { AppearanceSettings, ThemeProvider } from "./Appearance";
 import { OfflineStatus } from "./OfflineStatus";
 import { WeightUnit } from "./units";
@@ -73,7 +74,7 @@ function InstallPrompt() {
         }}
       >
         <Smartphone />
-        Install MyGym
+        Install Outlift
       </button>
       <button
         aria-label="Dismiss install prompt"
@@ -108,14 +109,11 @@ function App() {
       ) : (
         <main className="welcome">
           <section className="hero">
-            <strong>
-              <img width="44" src="./icon-192.png" alt="" />
-              MyGym <i>Tracker</i>
-            </strong>
-            <img className="bell" src="./bell.svg" alt="" />
+            <Logo />
+            <DumbbellArt />
           </section>
           <section className="intro">
-            <small>WELCOME TO MYGYM</small>
+            <small>WELCOME TO OUTLIFT</small>
             <h1>
               Your gym.
               <br />
@@ -243,7 +241,7 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
                 a.href = URL.createObjectURL(
                   new Blob([copy.raw], { type: "text/plain" }),
                 );
-                a.download = "mygym-" + mode + "-pending.txt";
+                a.download = "outlift-" + mode + "-pending.txt";
                 a.click();
                 setTimeout(() => URL.revokeObjectURL(a.href), 60000);
               }}
@@ -323,7 +321,7 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
           <>
             <header>
               <div>
-                <small>MYGYM TRACKER</small>
+                <small>OUTLIFT</small>
                 <h2>Library</h2>
               </div>
               <button aria-label="Settings" onClick={() => show(true)}>
@@ -451,7 +449,7 @@ function Preferences({
         type: "application/json",
       }),
     );
-    a.download = "mygym-" + data.mode + "-" + prefix + Date.now() + ".json";
+    a.download = "outlift-" + data.mode + "-" + prefix + Date.now() + ".json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   }
@@ -527,8 +525,8 @@ function Preferences({
         {data.lastBackup ? new Date(data.lastBackup).toLocaleString() : "Never"}
       </p>
       <p>
-        Your journal stays on this device in this browser. Restore opens a MyGym
-        JSON file locally. No workout data is uploaded.
+        Your journal stays on this device in this browser. Restore opens an
+        Outlift JSON file locally. No workout data is uploaded.
       </p>
       <button className="primary" onClick={backup}>
         <Download />
@@ -549,7 +547,7 @@ function Preferences({
                   type: "text/csv;charset=utf-8",
                 }),
               );
-              a.download = "mygym-" + data.mode + "-sets.csv";
+              a.download = "outlift-" + data.mode + "-sets.csv";
               a.click();
               setTimeout(() => URL.revokeObjectURL(a.href), 60000);
             } catch {
@@ -657,7 +655,7 @@ function Preferences({
               install = undefined;
             } else
               alert(
-                "In Android Chrome, open the browser menu and choose Add to Home screen. If unavailable, check whether MyGym is already installed.",
+                "In Android Chrome, open the browser menu and choose Add to Home screen. If unavailable, check whether Outlift is already installed.",
               );
           }}
         >

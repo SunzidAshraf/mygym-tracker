@@ -53,11 +53,11 @@ nav.bottom button {
 }
 .hydration svg,
 .hydration strong {
-  color: var(--water);
+  color: var(--accent);
 }
 .hydration progress {
   width: 100%;
-  accent-color: var(--water);
+  accent-color: var(--accent);
   height: 12px;
 }
 .waterRow strong {

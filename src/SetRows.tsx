@@ -110,7 +110,7 @@ export function SetRows({ block: b, previous, change, weightStep }: Props) {
                   if (!x.completed && !validEntry(b, x)) {
                     warn(
                       cardio
-                        ? "Enter minutes and distance in km."
+                        ? "Enter minutes. Distance in km is optional."
                         : body
                           ? "Enter reps."
                           : "Enter " + unit + " and reps.",

@@ -62,6 +62,7 @@ export function dayState(j: Journal, key: string, today: string) {
   if (
     j.history.some(
       (s) =>
+        !s.outdoor &&
         localDate(new Date(s.started)) === key &&
         s.blocks.some((b) =>
           b.sets.some((x) => x.completed && x.type !== "Warm-up"),
