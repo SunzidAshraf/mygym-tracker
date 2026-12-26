@@ -20,10 +20,27 @@ const exercise = z.strictObject({
 const routine = z.strictObject({ ...common, items: z.array(id) });
 export type Exercise = z.infer<typeof exercise>;
 export type Routine = z.infer<typeof routine>;
+const defaults = {
+  unit: "kg" as const,
+  restSeconds: 90,
+  waterGoal: null,
+  height: null,
+  meals: {},
+  water: {},
+};
 const schema = z
   .strictObject({
     app: z.literal("MyGym Tracker"),
-    version: z.literal(5),
+    version: z.literal(6),
+    unit: z.enum(["kg", "lb"]),
+    restSeconds: z.int().min(1).max(3600),
+    waterGoal: z.int().positive().nullable(),
+    height: z.number().positive().max(300).nullable(),
+    meals: z.record(
+      z.iso.date(),
+      z.array(z.strictObject({ name, calories: z.int().nonnegative() })),
+    ),
+    water: z.record(z.iso.date(), z.array(z.int().positive())),
     weightStep: z.number().refine((n) => weightSteps.includes(n)),
     weights: z.record(z.iso.date(), z.number().positive().finite()),
     calendar,
@@ -117,7 +134,8 @@ export function starter(mode: Mode): Journal {
   if (mode === "demo") plan("Demo · Full Body", [11, 6, 1, 16, 23]);
   const journal: Journal = {
     app: "MyGym Tracker",
-    version: 5,
+    version: 6,
+    ...structuredClone(defaults),
     weightStep: defaultStep,
     weights: {},
     calendar: { rules: [], overrides: {} },
@@ -167,6 +185,13 @@ export function validate(input: unknown, mode: Mode) {
     !("weightStep" in input)
   )
     input = { ...input, version: 5, weightStep: defaultStep };
+  if (
+    input &&
+    typeof input === "object" &&
+    "version" in input &&
+    input.version === 5
+  )
+    input = { ...structuredClone(defaults), ...input, version: 6 };
   const result = schema.safeParse(input);
   if (!result.success) throw Error("Invalid or unsupported MyGym backup.");
   if (result.data.mode !== mode)
@@ -216,6 +241,14 @@ export class Store {
         await tx
           .table("library")
           .update("journal", { version: 5, weightStep: defaultStep });
+      });
+    this.db
+      .version(6)
+      .stores({ library: "" })
+      .upgrade(async (tx) => {
+        await tx
+          .table("library")
+          .update("journal", { version: 6, ...defaults });
       });
     this.drafts = this.db.table("drafts");
     this.library = this.db.table("library");
@@ -329,7 +362,7 @@ export class Store {
   }
   async writeDraft(expected: string, next: Session) {
     const valid = session.parse(next);
-    await this.db.transaction("rw", this.drafts, async () => {
+    await this.db.transaction("rw", this.drafts, this.library, async () => {
       const current = await this.drafts.get("current");
       if (
         current?.revision !== expected ||
@@ -339,6 +372,10 @@ export class Store {
         throw Error(
           "Workout changed in another tab. Reload to see the saved version.",
         );
+      if (valid.timer.seconds && valid.timer.seconds !== current.timer.seconds)
+        await this.library.update("journal", {
+          restSeconds: valid.timer.seconds,
+        });
       await this.drafts.put(valid, "current");
     });
   }

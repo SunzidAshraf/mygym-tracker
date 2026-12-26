@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { WeightUnit } from "./units";
+import { useContext, useMemo, useState } from "react";
 import { Trophy } from "lucide-react";
 import { dateOf } from "./calendar";
 import {
-  kg,
+  kg as formatWeight,
   description,
   personalBests,
   totals,
@@ -11,6 +12,7 @@ import {
 import type { Session } from "./session";
 
 export function Timeline({ events }: { events: Milestone[] }) {
+  const unit = useContext(WeightUnit);
   const [limit, setLimit] = useState(20);
   return (
     <>
@@ -18,7 +20,7 @@ export function Timeline({ events }: { events: Milestone[] }) {
         <div className="record" key={i}>
           <div>
             {e.name}
-            <em>{description(e)}</em>
+            <em>{description(e, unit)}</em>
           </div>
           <time dateTime={e.day}>
             {dateOf(e.day).toLocaleDateString("en", {
@@ -36,6 +38,8 @@ export function Timeline({ events }: { events: Milestone[] }) {
   );
 }
 export function Metrics({ sessions }: { sessions: Session[] }) {
+  const unit = useContext(WeightUnit);
+  const kg = (n: number) => formatWeight(n, unit);
   const summary = totals(sessions);
   return (
     <section className="panel summaryGrid" aria-label="Training totals">
@@ -96,6 +100,8 @@ export function Records({
   from: string;
   today: string;
 }) {
+  const unit = useContext(WeightUnit);
+  const kg = (n: number) => formatWeight(n, unit);
   const [id, select] = useState("");
   const { bests, timeline } = useMemo(() => personalBests(history), [history]);
   const events = timeline.filter(

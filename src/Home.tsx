@@ -3,6 +3,7 @@ import { personalBests, scheduledStreak } from "./stats";
 import { Timeline } from "./Metrics";
 import { backupDue } from "./calculations";
 import {
+  Utensils,
   House,
   CalendarDays,
   Dumbbell,
@@ -26,6 +27,7 @@ export const tabs = [
   "workout",
   "history",
   "progress",
+  "nutrition",
 ] as const;
 export type Tab = (typeof tabs)[number];
 export function Bottom({
@@ -44,6 +46,7 @@ export function Bottom({
           Dumbbell,
           History,
           ChartNoAxesCombined,
+          Utensils,
         ][i];
         return (
           <button

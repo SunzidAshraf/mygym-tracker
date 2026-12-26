@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { ArrowLeft, ChevronRight, Trash2 } from "lucide-react";
 import type { Journal, Store } from "./data";
 import { localDate } from "./calendar";
+import { loadText } from "./units";
 import { describe, newBlock, type Session } from "./session";
 import { SetRows } from "./SetRows";
 import { SessionMetrics } from "./Metrics";
@@ -231,9 +232,11 @@ export function History({ data, store, back, guard }: Props) {
                               block.sets.map((x) => (
                                 <p key={x.id}>
                                   {x.completed
-                                    ? describe(block, x)
+                                    ? describe(block, x, data.unit)
                                     : "Incomplete · " +
-                                      (x.first || "–") +
+                                      ((block.kind === "Cardio"
+                                        ? x.first
+                                        : loadText(x, data.unit)) || "–") +
                                       " / " +
                                       (x.second || "–")}
                                   {x.type === "Work" ? "" : " · " + x.type}
@@ -301,7 +304,7 @@ export function History({ data, store, back, guard }: Props) {
                       {b.sets
                         .filter((x) => x.completed)
                         .map((x) => (
-                          <p key={x.id}>{describe(b, x)}</p>
+                          <p key={x.id}>{describe(b, x, data.unit)}</p>
                         ))}
                     </section>
                   ))}

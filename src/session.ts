@@ -1,3 +1,4 @@
+import { loadText, type Unit } from "./units";
 import { z } from "zod";
 import type { Exercise, Journal, Routine } from "./data";
 
@@ -5,6 +6,7 @@ const decimal = z.string().regex(/^\d{0,6}([.,]\d{0,3})?$/);
 const entry = z.strictObject({
   id: z.uuid(),
   first: decimal,
+  unit: z.enum(["lb", "kg"]).optional(),
   second: decimal,
   completed: z.boolean(),
   type: z.enum(["Work", "Warm-up", "Drop"]),
@@ -34,7 +36,8 @@ export const session = z
     ended: timestamp.nullable(),
     timer: z.strictObject({
       deadline: timestamp.nullable(),
-      left: z.int().min(0).max(90000),
+      left: z.int().min(0).max(3600000),
+      seconds: z.int().min(1).max(3600).optional(),
     }),
     blocks: z.array(block),
   })
@@ -82,6 +85,7 @@ export function lastSets(
 }
 export function newSet(last?: Entry): Entry {
   return {
+    ...(last?.unit ? { unit: last.unit } : {}),
     first: last?.first ?? "",
     second: last?.second ?? "",
     type: last?.type ?? "Work",
@@ -113,22 +117,28 @@ export function start(j: Journal, r?: Routine): Session {
     name: r?.name ?? "Quick workout",
     started: Date.now(),
     ended: null,
-    timer: resetTimer,
+    timer: {
+      deadline: null,
+      left: j.restSeconds * 1000,
+      seconds: j.restSeconds,
+    },
     blocks,
   };
 }
-export function describe(b: Block, x: Entry) {
+export function describe(b: Block, x: Entry, unit: Unit = "kg") {
   if (b.kind === "Cardio") return x.first + " min · " + x.second + " km";
   if (b.kind === "Bodyweight") return x.second + " reps";
   return (
-    x.first +
-    " kg " +
+    loadText(x, unit) +
+    " " +
+    unit +
+    " " +
     (b.kind === "Assisted" ? "assist " : "") +
     "× " +
     x.second
   );
 }
-export function csv(history: Session[]) {
+export function csv(history: Session[], unit: Unit = "kg") {
   function quote(v: unknown) {
     const str = String(v);
     return (
@@ -151,8 +161,8 @@ export function csv(history: Session[]) {
       "Set",
       "Type",
       "Completed",
-      "kg",
-      "Assistance kg",
+      unit,
+      "Assistance " + unit,
       "Reps",
       "Minutes",
       "km",
@@ -174,8 +184,8 @@ export function csv(history: Session[]) {
           i + 1,
           x.type,
           x.completed,
-          b.kind === "Weighted" ? x.first : "",
-          b.kind === "Assisted" ? x.first : "",
+          b.kind === "Weighted" ? loadText(x, unit) : "",
+          b.kind === "Assisted" ? loadText(x, unit) : "",
           b.kind !== "Cardio" ? x.second : "",
           b.kind === "Cardio" ? x.first : "",
           b.kind === "Cardio" ? x.second : "",

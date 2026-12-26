@@ -10,7 +10,7 @@ A personal Android-friendly gym journal for training with one hand and unreliabl
 
 <img src="docs/schedule.png" width="240" alt="Weekly calendar with date overrides"> <img src="docs/history.png" width="240" alt="Side by side comparison of test sets">
 
-<img src="docs/home.png" width="240" alt="Demo dashboard"> <img src="docs/progress.png" width="240" alt="Monthly workouts and bench press trend">
+<img src="docs/home.png" width="240" alt="Demo dashboard"> <img src="docs/progress.png" width="240" alt="Monthly workouts and bench press trend"> <img src="docs/nutrition.png" width="240" alt="Nutrition with isolated test entries">
 
 ## Working features
 
@@ -19,13 +19,16 @@ A personal Android-friendly gym journal for training with one hand and unreliabl
 
 - Home shows the daily plan, weekly activity, total workouts, distinct training days this month and the latest workout.
 - Progress shows weekly and monthly counts, working weights and sets by muscle group. Filter by calendar week, month, year or all time. Optional daily body weight entries are included in JSON backups.
+- Progress also charts volume, reps or sets per session. The muscle group chart shows shares alongside the set counts.
+- Create exercises directly in a workout and routines in Schedule. The bottom bar stays visible throughout the journal.
+- Nutrition logs meals, calories and water by date. Set a water goal in litres and optionally see BMI from height and the latest weight through the selected date. For teens, [BMI needs age and sex context](https://www.cdc.gov/bmi/child-teen-calculator/index.html). The app does not prescribe calorie targets or classify energy balance.
 - New demo journals contain eight weeks of sample training. Existing demo journals keep their contents after upgrade.
 
 - Monday–Sunday template with dated versions and single-date moves. Launch the scheduled routine from Workout.
 - Filter history by local date, edit a session, compare with the immediately preceding session or delete with confirmation.
 
-- Start today's scheduled routine in one tap on Home. Use Workout to start an empty session or choose another routine. Tap a check to repeat a previous set. Tap the set number for warm-ups, drops, removal or weight adjustments. Settings lets you choose the increment from 0.25 to 10 kg, with 2.5 kg as the default. The progress bar counts completed work and drop sets, excluding warm-ups. The exercise menu supports reordering and superset links.
-- Weighted, assisted, bodyweight and cardio entries. The 90-second timer starts manually. Paused and running states survive a reload.
+- Start today's scheduled routine in one tap on Home. Use Workout to start an empty session or choose another routine. Tap a check to repeat a previous set. Tap the set number for warm-ups, drops, removal or weight adjustments. Settings lets you choose the increment from 0.25 to 10 in kilograms or pounds. The default is 2.5 kg. The progress bar counts completed work and drop sets, excluding warm-ups. The exercise menu supports reordering and superset links.
+- Weighted, assisted, bodyweight and cardio entries. Tap the timer icon to choose a preset or enter 1–3,600 seconds. The timer starts manually and remembers the last duration. Paused and running states survive a reload.
 - Active session recovery, a finish receipt with duration and individual sets, full JSON backups and a CSV of finished sessions with completion flags.
 
 - Four editable starter routines and 27 exercises. Search, create, edit, reorder routine entries, archive and restore.
@@ -54,7 +57,7 @@ Open the printed localhost address. In another terminal run `npm run e2e` with C
 
 ## Architecture and decisions
 
-React renders the selected mode and library. Editor.tsx keeps a library draft until Save. The Store in src/data.ts is the only IndexedDB interface. Dexie schema v5 keeps the active workout separate from the library and finished sessions. A transaction checks the revision before writing. Zod validates imports and saved data, including backups from versions 1 through 4. A temporary localStorage copy covers the interval before IndexedDB confirms a workout edit.
+React renders the selected mode and library. Editor.tsx keeps a library draft until Save. The Store in src/data.ts is the only IndexedDB interface. Dexie schema v6 keeps the active workout separate from the library and finished sessions. A transaction checks the revision before writing. Zod validates imports and saved data, including backups from versions 1 through 5. A temporary localStorage copy covers the interval before IndexedDB confirms a workout edit.
 
 Vite builds relative asset URLs for a repository subpath. Workbox caches the app files. The browser stores journal data separately in IndexedDB. Future database changes need additive, tested migrations and backward-compatible backup readers.
 

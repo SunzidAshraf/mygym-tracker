@@ -1,3 +1,4 @@
+import { newBlock } from "./session";
 import { useState } from "react";
 import { ArrowLeft, ArrowUp, ArrowDown, X } from "lucide-react";
 import {
@@ -12,9 +13,10 @@ type Props = {
   base: Journal;
   item: Routine | Exercise;
   store: Store;
-  done: () => void;
+  done: (revision?: string) => void;
+  addToWorkout?: boolean;
 };
-export function Editor({ base, item, store, done }: Props) {
+export function Editor({ base, item, store, done, addToWorkout }: Props) {
   const [x, change] = useState(item);
   const [error, report] = useState("");
   const existing = [...base.exercises, ...base.routines].some(
@@ -36,10 +38,16 @@ export function Editor({ base, item, store, done }: Props) {
       else list[i] = row;
     }
     if ("items" in value) replace(next.routines, value);
-    else replace(next.exercises, value);
+    else {
+      replace(next.exercises, value);
+      if (addToWorkout && next.active) {
+        next.active.blocks.push(newBlock(value, base.history));
+        next.active.revision = crypto.randomUUID();
+      }
+    }
     try {
       await store.save(base, next);
-      done();
+      done(addToWorkout ? next.active?.revision : undefined);
     } catch (e) {
       report(String(e));
     }

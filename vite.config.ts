@@ -2,6 +2,16 @@ import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 export default defineConfig({
   base: "./",
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ["react", "react-dom"],
+          storage: ["dexie", "zod"],
+        },
+      },
+    },
+  },
   plugins: [
     VitePWA({
       manifest: {

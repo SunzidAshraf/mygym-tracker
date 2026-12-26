@@ -1,3 +1,4 @@
+import { Editor } from "./Editor";
 import { useState, useRef, useEffect, useMemo } from "react";
 import {
   ArrowLeft,
@@ -10,21 +11,24 @@ import {
   Link2,
 } from "lucide-react";
 import type { Journal, Store, Routine } from "./data";
-import {
-  type Session,
-  start,
-  newBlock,
-  lastSets,
-  describe,
-  resetTimer,
-} from "./session";
+import { type Session, start, newBlock, lastSets, describe } from "./session";
 import { SetRows } from "./SetRows";
 import "./workout.css";
 import { localDate, planned } from "./calendar";
 import { SessionMetrics } from "./Metrics";
 
-type Props = { store: Store; data: Journal; back: () => void };
+type Props = {
+  canLeave: { current: () => boolean };
+  creating: boolean;
+  create: (v: boolean) => void;
+  store: Store;
+  data: Journal;
+  back: () => void;
+};
 export function Workout({
+  canLeave,
+  creating,
+  create,
   store,
   data,
   back,
@@ -32,6 +36,11 @@ export function Workout({
 }: Props & { library: () => void }) {
   const plan = planned(data.calendar, localDate());
   const today = data.routines.find((r) => r.id === plan?.id && !r.archived);
+  const [custom, setCustom] = useState<{ base: Journal; id: string }>();
+  const [waiting, waitFor] = useState<string>();
+  useEffect(() => {
+    if (waiting && data.active?.revision === waiting) waitFor(undefined);
+  }, [data.active, waiting]);
   const [summary, show] = useState<Session>();
   const [busy, setBusy] = useState(false);
   const [error, report] = useState("");
@@ -64,7 +73,7 @@ export function Workout({
               .filter((x) => x.completed)
               .map((x) => (
                 <p key={x.id}>
-                  {x.type} · {describe(b, x)}
+                  {x.type} · {describe(b, x, data.unit)}
                 </p>
               ))}
             {b.notes && <p>{b.notes}</p>}
@@ -76,9 +85,38 @@ export function Workout({
       </>
     );
   }
+  if (waiting && data.active?.revision !== waiting)
+    return <p>Opening saved workout…</p>;
+  if (creating && custom)
+    return (
+      <Editor
+        addToWorkout
+        base={custom.base}
+        item={{
+          name: "",
+          id: custom.id,
+          archived: false,
+          group: "",
+          notes: "",
+          kind: "Weighted",
+        }}
+        store={store}
+        done={(revision) => {
+          waitFor(revision);
+          create(false);
+        }}
+      />
+    );
   if (data.active)
     return (
       <Logger
+        canLeave={canLeave}
+        creating={creating}
+        create={(v) => {
+          setCustom({ base: data, id: crypto.randomUUID() });
+          create(v);
+          window.scrollTo(0, 0);
+        }}
         key={data.active.id}
         store={store}
         data={data}
@@ -141,43 +179,99 @@ function Clock({ s, set }: { s: Session; set: (t: Session["timer"]) => void }) {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
-  const { deadline, left } = s.timer;
+  const { deadline, left, seconds = 90 } = s.timer;
+  const total = seconds * 1000;
+  const [open, toggle] = useState(false);
+  const [custom, type] = useState(String(seconds));
+  function choose(value: number) {
+    set({ deadline: null, seconds: value, left: value * 1000 });
+    type(String(value));
+    toggle(false);
+  }
   const remaining = (time: number) =>
-    deadline === null ? left : Math.max(0, Math.min(90000, deadline - time));
+    deadline === null ? left : Math.max(0, Math.min(total, deadline - time));
   const ms = remaining(now);
   const running = deadline !== null && ms > 0;
   return (
-    <div className="clock">
-      <Timer />
-      <span>
-        {ms ? duration(0, ms + 999) : "Rest over"}
-        <em>Rest timer</em>
-      </span>
-      <button
-        onClick={() => {
-          const time = Date.now();
-          tick(time);
-          set(
-            running
-              ? { deadline: null, left: remaining(time) }
-              : { deadline: time + (ms || 90000), left: ms || 90000 },
-          );
-        }}
-      >
-        {running ? "Pause" : ms && ms < 90000 ? "Resume" : "Start"}
-      </button>
-      <button aria-label="Reset timer" onClick={() => set(resetTimer)}>
-        <RotateCcw />
-      </button>
-      <span>
-        {duration(s.started, now)}
-        <em>Workout</em>
-      </span>
-    </div>
+    <>
+      <div className="clock">
+        <button
+          aria-label="Set rest duration"
+          aria-expanded={open}
+          onClick={() => {
+            if (!open) window.scrollTo(0, 0);
+            toggle(!open);
+          }}
+        >
+          <Timer />
+        </button>
+        <span>
+          {ms ? duration(0, ms + 999) : "Rest over"}
+          <em>Rest timer</em>
+        </span>
+        <button
+          onClick={() => {
+            const time = Date.now();
+            tick(time);
+            set(
+              running
+                ? { seconds, deadline: null, left: remaining(time) }
+                : {
+                    seconds,
+                    deadline: time + (ms || total),
+                    left: ms || total,
+                  },
+            );
+          }}
+        >
+          {running ? "Pause" : ms && ms < total ? "Resume" : "Start"}
+        </button>
+        <button aria-label="Reset timer" onClick={() => choose(seconds)}>
+          <RotateCcw />
+        </button>
+        <span>
+          {duration(s.started, now)}
+          <em>Workout</em>
+        </span>
+      </div>
+      {open && (
+        <section className="panel">
+          <h3>Rest duration</h3>
+          <div className="quickChoices">
+            {[30, 60, 90, 120, 180].map((n) => (
+              <button
+                key={n}
+                aria-pressed={seconds === n}
+                onClick={() => choose(n)}
+              >
+                {duration(0, n * 1000)}
+              </button>
+            ))}
+          </div>
+          <label>
+            Custom seconds (1–3600)
+            <input
+              inputMode="numeric"
+              value={custom}
+              onChange={(e) => type(e.target.value)}
+            />
+          </label>
+          <button
+            disabled={!/^\d+$/.test(custom) || +custom < 1 || +custom > 3600}
+            onClick={() => choose(+custom)}
+          >
+            Set duration
+          </button>
+          <em>Choosing a duration resets the timer and saves your default.</em>
+        </section>
+      )}
+    </>
   );
 }
 
 function Logger({
+  canLeave,
+  create,
   store,
   data,
   initial,
@@ -188,6 +282,16 @@ function Logger({
   const [status, update] = useState("Saved");
   const [error, report] = useState("");
   const [busy, lock] = useState(false);
+  useEffect(() => {
+    canLeave.current = () => {
+      if (status === "Saved" && !busy) return true;
+      alert("Wait for Saved or retry saving before leaving this workout.");
+      return false;
+    };
+    return () => {
+      canLeave.current = () => true;
+    };
+  }, [status, busy, canLeave]);
   const pending = useRef<string[]>([]);
   const queue = useRef(Promise.resolve());
   const latest = useRef(initial);
@@ -435,11 +539,15 @@ function Logger({
           </section>
         );
       })}
-      {available.length > 0 && (
+      {
         <select
           value=""
           aria-label="Add exercise"
           onChange={(e) => {
+            if (e.target.value === "custom") {
+              if (canLeave.current()) create(true);
+              return;
+            }
             const exercise = available.find((x) => x.id === e.target.value)!;
             edit((d) => d.blocks.push(newBlock(exercise, data.history)));
           }}
@@ -447,16 +555,21 @@ function Logger({
           <option value="" disabled>
             + Add exercise
           </option>
+          <option value="custom">+ Create exercise</option>
           {available.map((e) => (
             <option value={e.id} key={e.id}>
               {e.name} · {e.kind}
             </option>
           ))}
         </select>
-      )}
+      }
+      <button disabled={status !== "Saved"} onClick={() => create(true)}>
+        <Plus />
+        Create exercise
+      </button>
       <p>
-        Enter kg per dumbbell. Use assisted kg for assisted exercises. Tap a set
-        number for warm-ups and drops.
+        Enter {data.unit} per dumbbell. Use assisted {data.unit} for assisted
+        exercises. Tap a set number for warm-ups and drops.
       </p>
       <button onClick={() => exit("discard")}>Discard workout</button>
       <div className="dock">

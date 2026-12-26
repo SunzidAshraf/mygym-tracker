@@ -1,3 +1,5 @@
+import { toKg, displayWeight, loadKg } from "./units";
+import { totals } from "./stats";
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Metrics, Records } from "./Metrics";
@@ -45,6 +47,13 @@ function Plot({ points, units }: { points: Point[]; units: string }) {
             strokeDasharray="3 5"
           />
         ))}
+        <polygon
+          fill="currentColor"
+          opacity=".1"
+          points={[[coords[0][0], 106], ...coords, [coords.at(-1)![0], 106]]
+            .map((p) => p.join(","))
+            .join(" ")}
+        />
         <polyline
           fill="none"
           stroke="currentColor"
@@ -91,6 +100,47 @@ function Plot({ points, units }: { points: Point[]; units: string }) {
     </>
   );
 }
+function MuscleChart({ groups }: { groups: Point[] }) {
+  const total = groups.reduce((sum, row) => sum + row[1], 0);
+  if (!total) return null;
+  let end = 0;
+  const palette = [
+    "#b9ff39",
+    "#83d5ff",
+    "#b2a3ff",
+    "#ffb985",
+    "#76e5c7",
+    "#f59ac1",
+  ];
+  const slices = groups.map(([, count], i) => {
+    const start = end;
+    end += (100 * count) / total;
+    return palette[i % palette.length] + " " + start + "% " + end + "%";
+  });
+  return (
+    <div className="splitChart">
+      <div
+        className="ring"
+        role="img"
+        aria-label={total + " sets by muscle group"}
+        style={{ background: "conic-gradient(" + slices.join(",") + ")" }}
+      >
+        <div>
+          {total}
+          <em>sets</em>
+        </div>
+      </div>
+      <div>
+        {groups.map(([name, n], i) => (
+          <div key={name} className="legend">
+            <i style={{ background: palette[i % palette.length] }} />
+            {name} <strong>{Math.round((100 * n) / total)}%</strong>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 function Bars({ items }: { items: Point[] }) {
   const max = Math.max(1, ...items.map((p) => p[1]));
   if (!items.length) return <p>No work sets in this range.</p>;
@@ -114,6 +164,7 @@ export function Progress({ data, store }: Props) {
   const [range, select] = useState<RangeName>("Month");
   const [tab, view] = useState("Training");
   const [id, pick] = useState("");
+  const [measure, metric] = useState<"volume" | "reps" | "sets">("volume");
   const [estimate, setEstimate] = useState(false);
   const [unit, group] = useState<"Week" | "Month">("Week");
   const rows = activity(data.history, range, today);
@@ -124,11 +175,11 @@ export function Progress({ data, store }: Props) {
   const points = weighted
     .filter((s) => s.block.id === current)
     .flatMap((s): Point[] => {
-      const load = Number(s.entry.first.replace(",", "."));
+      const load = loadKg(s.entry);
       const value = estimate
         ? estimatedMax(load, Number(s.entry.second))
         : load;
-      return value === null ? [] : [[s.day, Number(value.toFixed(3))]];
+      return value === null ? [] : [[s.day, displayWeight(value, data.unit)]];
     });
   const groups = [...new Set(sets.map((s) => s.block.group))]
     .map(
@@ -181,6 +232,34 @@ export function Progress({ data, store }: Props) {
       ) : (
         <>
           <Metrics sessions={rows.map((r) => r.session)} />
+          {rows.length > 0 && (
+            <section className="panel trend">
+              <div className="heading">
+                <h3>Session trend</h3>
+                <select
+                  aria-label="Trend metric"
+                  value={measure}
+                  onChange={(e) => metric(e.target.value as typeof measure)}
+                >
+                  <option value="volume">Volume</option>
+                  <option value="reps">Reps</option>
+                  <option value="sets">Sets</option>
+                </select>
+              </div>
+              <Plot
+                units={measure === "volume" ? data.unit : measure}
+                points={rows.map((r) => {
+                  const value = totals([r.session])[measure];
+                  return [
+                    r.day,
+                    measure === "volume"
+                      ? displayWeight(value, data.unit)
+                      : value,
+                  ];
+                })}
+              />
+            </section>
+          )}
           <section className="panel">
             <div className="heading">
               <h3>{rows.length} workouts</h3>
@@ -219,7 +298,7 @@ export function Progress({ data, store }: Props) {
                     aria-pressed={!estimate}
                     onClick={() => setEstimate(false)}
                   >
-                    Working kg
+                    Working {data.unit}
                   </button>
                   <button
                     aria-pressed={estimate}
@@ -233,7 +312,7 @@ export function Progress({ data, store }: Props) {
                     ? "Single reps use the logged weight. Sets of 2–12 use Epley."
                     : "Weight per completed work set, in order"}
                 </em>
-                <Plot points={points} units="kg" />
+                <Plot points={points} units={data.unit} />
               </>
             ) : (
               <p>Log a weighted exercise to see your working weights.</p>
@@ -241,6 +320,7 @@ export function Progress({ data, store }: Props) {
           </section>
           <section className="panel">
             <h3>Sets by muscle group</h3>
+            <MuscleChart groups={groups} />
             <Bars items={groups} />
             <em>Warm-ups and incomplete sets excluded.</em>
           </section>
@@ -265,7 +345,8 @@ function Weight({
   const [busy, lock] = useState(false);
   const points = Object.entries(data.weights)
     .filter(([key]) => key >= from && key <= today)
-    .sort(([a], [b]) => a.localeCompare(b));
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, value]) => [key, displayWeight(value, data.unit)] as const);
   async function save(key: string, remove = false) {
     const weights = { ...data.weights };
     if (remove) {
@@ -285,7 +366,7 @@ function Weight({
       }
       if (weights[key] && !confirm("Replace the entry for " + key + "?"))
         return;
-      weights[key] = n;
+      weights[key] = toKg(n, data.unit);
     }
     lock(true);
     try {
@@ -318,11 +399,15 @@ function Weight({
           />
         </label>
         <label>
-          Weight in kg
+          Weight in {data.unit}
           <input
             inputMode="decimal"
             value={kg}
-            placeholder={String(data.weights[date] ?? "kg")}
+            placeholder={String(
+              data.weights[date]
+                ? displayWeight(data.weights[date], data.unit)
+                : data.unit,
+            )}
             onChange={(e) => type(e.target.value)}
           />
         </label>
@@ -333,12 +418,12 @@ function Weight({
       </section>
       <section className="panel">
         <h3>Weight log</h3>
-        <Plot points={points} units="kg" />
+        <Plot points={points} units={data.unit} />
         <div className="scroll">
           {[...points].reverse().map(([key, value]) => (
             <article key={key}>
               <span>
-                {key} · {value} kg
+                {key} · {value} {data.unit}
               </span>
               <button
                 aria-label={"Delete " + key}

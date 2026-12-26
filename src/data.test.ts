@@ -95,7 +95,7 @@ test("v4 upgrade keeps history, body weights and the active draft", async () => 
   expect(upgraded).toEqual({
     ...old,
     active: draft,
-    version: 5,
+    version: 6,
     weightStep: 2.5,
   });
   expect(validate({ ...old, active: draft }, "personal")).toEqual(upgraded);
@@ -106,7 +106,19 @@ test("workout backup preserves active and finished sessions after wipe", async (
   done.ended = Date.now();
   done.blocks[0].notes = '=unsafe, "text"';
   const active = start(j, j.routines[1]);
-  await personal.save(j, { ...j, weightStep: 1.25, active, history: [done] });
+  active.timer = { seconds: 145, left: 145000, deadline: null };
+  await personal.save(j, {
+    ...j,
+    weightStep: 1.25,
+    unit: "lb",
+    height: 160,
+    restSeconds: 145,
+    waterGoal: 2500,
+    water: { "2026-01-01": [250, 500] },
+    meals: { "2026-01-01": [{ name: "Lunch", calories: 450 }] },
+    active,
+    history: [done],
+  });
   const updated = { ...active, revision: crypto.randomUUID() };
   updated.blocks[0].sets[0].first = "12.";
   await personal.writeDraft(active.revision, updated);
@@ -235,7 +247,7 @@ test("reject broken references, unknown fields, wrong versions and stale writes"
   for (const changes of [
     { exercises: [] },
     { future: true },
-    { version: 6 },
+    { version: 7 },
     { weightStep: 0 },
     { routines: [...j.routines, j.routines[0]] },
   ]) {

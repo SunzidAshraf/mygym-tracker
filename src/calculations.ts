@@ -7,6 +7,10 @@ export function backupDue(
   return now - (lastBackup ?? created) >= 14 * 24 * 60 * 60 * 1000;
 }
 
+// Three input decimals plus eight decimals in the lb-to-kg conversion.
+// Sum integers so repeating the same sets in a different order stays a tie.
+const scale = 100_000_000_000;
+const scaled = (kg: number) => BigInt(Math.round(kg * scale));
 // Return null when the rep count is outside the supported range.
 export function estimatedMax(kg: number, reps: number): number | null {
   if (
@@ -17,8 +21,9 @@ export function estimatedMax(kg: number, reps: number): number | null {
     reps > 12
   )
     return null;
-  // The input allows three decimals. Use grams so equal estimates stay equal.
-  return reps === 1 ? kg : (Math.round(kg * 1000) * (30 + reps)) / 30000;
+  return reps === 1
+    ? kg
+    : Number(scaled(kg) * BigInt(30 + reps)) / (30 * scale);
 }
 
 export type GymSet = { completed: boolean; warmup: boolean } & (
@@ -37,7 +42,7 @@ type Summary = {
 export function summarize(sets: readonly GymSet[]): Summary {
   let count = 0,
     reps = 0,
-    grams = 0;
+    volume = 0n;
   let bestMax: number | null = null;
   for (const set of sets) {
     if (!set.completed || set.warmup) continue;
@@ -45,9 +50,9 @@ export function summarize(sets: readonly GymSet[]): Summary {
     if (set.kind === "cardio") continue;
     reps += set.reps;
     if (set.kind !== "weighted") continue;
-    grams += Math.round(set.kg * 1000) * set.reps;
+    volume += scaled(set.kg) * BigInt(set.reps);
     const max = estimatedMax(set.kg, set.reps);
     if (max !== null && (bestMax === null || max > bestMax)) bestMax = max;
   }
-  return { sets: count, reps, volume: grams / 1000, bestMax };
+  return { sets: count, reps, volume: Number(volume) / scale, bestMax };
 }

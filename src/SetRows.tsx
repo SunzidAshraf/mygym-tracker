@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { loadText, WeightUnit } from "./units";
+import { useContext, useState } from "react";
 import { Check, Plus, Minus, Trash2 } from "lucide-react";
 import {
   type Block,
@@ -18,7 +19,9 @@ export function SetRows({ block: b, previous, change, weightStep }: Props) {
   const [error, warn] = useState("");
   const cardio = b.kind === "Cardio";
   const body = b.kind === "Bodyweight";
-  const load = b.kind === "Assisted" ? "Assist kg" : cardio ? "Minutes" : "kg";
+  const unit = useContext(WeightUnit);
+  const load =
+    b.kind === "Assisted" ? "Assist " + unit : cardio ? "Minutes" : unit;
   const count = cardio ? "km" : "Reps";
   return (
     <>
@@ -40,8 +43,9 @@ export function SetRows({ block: b, previous, change, weightStep }: Props) {
           });
         }
         function step(delta: number) {
-          const kg = Number(x.first.replace(",", ".")) || 0;
+          const kg = Number(loadText(x, unit).replace(",", ".")) || 0;
           patch({
+            unit,
             first: String(
               Number(Math.min(999999, Math.max(0, kg + delta)).toFixed(3)),
             ),
@@ -54,7 +58,7 @@ export function SetRows({ block: b, previous, change, weightStep }: Props) {
               aria-label={label + " " + (i + 1)}
               inputMode={integer ? "numeric" : "decimal"}
               placeholder="–"
-              value={x[key]}
+              value={key === "first" && !cardio ? loadText(x, unit) : x[key]}
               onFocus={(e) => e.target.select()}
               onChange={(e) => {
                 const value = e.target.value;
@@ -63,7 +67,11 @@ export function SetRows({ block: b, previous, change, weightStep }: Props) {
                     value,
                   )
                 )
-                  patch({ [key]: value });
+                  patch(
+                    key === "first" && !cardio
+                      ? { first: value, unit }
+                      : { [key]: value },
+                  );
                 else {
                   patch({ completed: false });
                   warn(
@@ -90,7 +98,7 @@ export function SetRows({ block: b, previous, change, weightStep }: Props) {
               <span>
                 {last
                   ? (last.type === "Work" ? "" : last.type + " · ") +
-                    describe(b, last)
+                    describe(b, last, unit)
                   : "—"}
               </span>
               {body ? <span /> : field("first", load)}
@@ -105,7 +113,7 @@ export function SetRows({ block: b, previous, change, weightStep }: Props) {
                         ? "Enter minutes and distance in km."
                         : body
                           ? "Enter reps."
-                          : "Enter kg and reps.",
+                          : "Enter " + unit + " and reps.",
                     );
                     return;
                   }
@@ -120,18 +128,18 @@ export function SetRows({ block: b, previous, change, weightStep }: Props) {
                 {!body && !cardio && (
                   <article>
                     <button
-                      aria-label={"Decrease by " + weightStep + " kg"}
+                      aria-label={"Decrease by " + weightStep + " " + unit}
                       onClick={() => step(-weightStep)}
                     >
                       <Minus />
-                      {weightStep} kg
+                      {weightStep} {unit}
                     </button>
                     <button
-                      aria-label={"Increase by " + weightStep + " kg"}
+                      aria-label={"Increase by " + weightStep + " " + unit}
                       onClick={() => step(weightStep)}
                     >
                       <Plus />
-                      {weightStep} kg
+                      {weightStep} {unit}
                     </button>
                   </article>
                 )}

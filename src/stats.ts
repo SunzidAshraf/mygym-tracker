@@ -1,3 +1,4 @@
+import { loadKg, displayWeight, type Unit } from "./units";
 import { type GymSet, summarize } from "./calculations";
 import { records, streak, type Lift, type RecordEvent } from "./records";
 import type { Block, Entry, Session } from "./session";
@@ -19,7 +20,7 @@ export function gymSet(block: Block, entry: Entry): GymSet {
     };
   const reps = number(entry.second);
   if (block.kind === "Weighted")
-    return { ...flags, kind: "weighted", kg: number(entry.first), reps };
+    return { ...flags, kind: "weighted", kg: loadKg(entry), reps };
   // Assistance is not external weight lifted.
   return { ...flags, kind: "bodyweight", reps };
 }
@@ -74,7 +75,7 @@ export function personalBests(history: Session[]) {
         group.lifts.push({
           session: index,
           exercise: key,
-          kg: b.kind === "Bodyweight" ? 0 : number(x.first),
+          kg: b.kind === "Bodyweight" ? 0 : loadKg(x),
           reps: number(x.second),
           completed: true,
           warmup: false,
@@ -106,23 +107,27 @@ export function personalBests(history: Session[]) {
   timeline.sort((a, b) => b.session - a.session);
   return { bests, timeline };
 }
-export const kg = (n: number) =>
-  n.toLocaleString("en-US", { maximumFractionDigits: 3 }) + " kg";
-export function description(e: Milestone) {
+export const kg = (n: number, unit: Unit = "kg") =>
+  displayWeight(n, unit).toLocaleString("en-US", { maximumFractionDigits: 3 }) +
+  " " +
+  unit;
+export function description(e: Milestone, unit: Unit = "kg") {
   switch (e.metric) {
     case "heaviest":
-      return "Heaviest · " + kg(e.value);
+      return "Heaviest · " + kg(e.value, unit);
     case "volume":
-      return "Session volume · " + kg(e.value);
+      return "Session volume · " + kg(e.value, unit);
     case "bestMax":
-      return "Est. 1RM · " + kg(e.value);
+      return "Est. 1RM · " + kg(e.value, unit);
     case "reps":
       return (
         e.value +
         " reps" +
         (e.kind === "Bodyweight"
           ? ""
-          : " at " + kg(e.kg!) + (e.kind === "Assisted" ? " assistance" : ""))
+          : " at " +
+            kg(e.kg!, unit) +
+            (e.kind === "Assisted" ? " assistance" : ""))
       );
   }
 }

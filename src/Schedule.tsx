@@ -1,3 +1,4 @@
+import { Editor } from "./Editor";
 import { useState, useEffect } from "react";
 import { ChevronLeft, ChevronRight, ArrowLeft } from "lucide-react";
 import {
@@ -15,8 +16,15 @@ import {
 } from "./calendar";
 import type { Journal, Store } from "./data";
 
-type Props = { data: Journal; store: Store; back: () => void };
-export function Schedule({ data, store, back }: Props) {
+type Props = {
+  creating: boolean;
+  create: (v: boolean) => void;
+  data: Journal;
+  store: Store;
+  back: () => void;
+};
+export function Schedule({ creating, create, data, store, back }: Props) {
+  const [custom, setCustom] = useState<{ base: Journal; id: string }>();
   const [today, refresh] = useState(localDate);
   const [week, setWeek] = useState(offset(today, -weekday(today)));
   const [editing, toggle] = useState(false);
@@ -69,6 +77,15 @@ export function Schedule({ data, store, back }: Props) {
     destination("");
     report("");
   }
+  if (creating && custom)
+    return (
+      <Editor
+        base={custom.base}
+        store={store}
+        done={() => create(false)}
+        item={{ name: "", id: custom.id, archived: false, items: [] }}
+      />
+    );
   return (
     <>
       <header>
@@ -77,6 +94,15 @@ export function Schedule({ data, store, back }: Props) {
         </button>
         <h2>Schedule</h2>
       </header>
+      <button
+        onClick={() => {
+          setCustom({ base: data, id: crypto.randomUUID() });
+          create(true);
+          window.scrollTo(0, 0);
+        }}
+      >
+        + Create routine
+      </button>
       <nav>
         {["Calendar", "Weekly template"].map((label, i) => (
           <button

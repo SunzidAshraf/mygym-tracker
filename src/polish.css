@@ -1,0 +1,161 @@
+nav.bottom {
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  border: 1px solid #34393c;
+  box-shadow: 0 -6px 22px #0004;
+}
+nav.bottom button {
+  font-size: clamp(9px, 2.55vw, 12px);
+  line-height: 1.2;
+  margin: 0;
+  width: 100%;
+  padding: 5px 0;
+  border-radius: 15px;
+}
+.bottom button[aria-current="page"] {
+  background: #b9ff3914;
+}
+.withNav .dock {
+  bottom: calc(72px + env(safe-area-inset-bottom));
+  padding: 6px 0;
+  border-top: 1px solid #303639;
+}
+.withNav .dock button {
+  margin: 0;
+}
+.clock button:first-child {
+  color: var(--lime);
+  background: #b9ff3914;
+}
+.quickChoices,
+.waterRow {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.quickChoices button {
+  padding: 8px 2px;
+  min-width: 0;
+  flex: 1;
+  font-size: 14px;
+}
+.quickChoices button[aria-pressed="true"] {
+  background: var(--lime);
+  color: #121413;
+}
+.food .panel,
+.trend {
+  background: linear-gradient(145deg, #242a28, #191c1f 70%);
+}
+.food .hydration {
+  background: linear-gradient(145deg, #1e313b, #191c1f 68%);
+}
+.hydration svg,
+.hydration strong {
+  color: #82d7ff;
+}
+.hydration progress {
+  width: 100%;
+  accent-color: #82d7ff;
+  height: 12px;
+}
+.waterRow strong {
+  font-size: 30px;
+  letter-spacing: -1px;
+}
+.food article span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.food [role="status"]:not(:empty) {
+  position: sticky;
+  top: 6px;
+  z-index: 4;
+  background: #24331b;
+  color: var(--lime);
+  padding: 8px 14px;
+  border-radius: 12px;
+}
+.splitChart {
+  display: grid;
+  grid-template-columns: 40% 1fr;
+  align-items: center;
+  gap: 14px;
+  margin: 18px 0;
+}
+.ring {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.ring > div {
+  width: 74%;
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--panel);
+  border-radius: 50%;
+  font-size: 22px;
+  font-weight: 700;
+}
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.food em,
+main > em,
+.panel > em {
+  white-space: normal;
+}
+.food .waterRow strong {
+  padding: 6px 0;
+}
+.legend strong {
+  padding: 0;
+  font-size: 14px;
+  letter-spacing: 0;
+  margin-left: auto;
+}
+.legend i {
+  border-radius: 50%;
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+}
+.trend select {
+  width: auto;
+  margin: 0;
+}
+.trend .plot {
+  color: #b9ff39;
+}
+.summaryGrid {
+  background: linear-gradient(120deg, #283324, #1a1d20 75%);
+}
+.panel,
+.block {
+  box-shadow: 0 6px 16px #0002;
+}
+@media (max-width: 365px) {
+  .clock {
+    gap: 3px;
+  }
+  .clock button {
+    min-width: 42px;
+    padding: 6px;
+  }
+  .clock span {
+    font-size: 14px;
+  }
+  .clock em {
+    font-size: 10px;
+  }
+}

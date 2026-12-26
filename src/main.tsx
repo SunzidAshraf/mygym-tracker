@@ -1,5 +1,7 @@
 import { OfflineStatus } from "./OfflineStatus";
-import { useState, useEffect } from "react";
+import { WeightUnit } from "./units";
+import { Nutrition } from "./Nutrition";
+import { useRef, useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
@@ -161,6 +163,8 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
     () => (ready ? store.readDraft().catch(String) : undefined),
     [store, ready],
   );
+  const canLeave = useRef(() => true);
+  const [creating, setCreating] = useState(false);
   const [settings, show] = useState(false);
   const [editingHistory, guard] = useState(false);
   useEffect(() => {
@@ -204,184 +208,214 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
     });
   }
   const label = routine ? "routine" : "exercise";
-  const showNav =
-    !draft &&
-    !editingHistory &&
-    !settings &&
-    !(screen === "workout" && data.active);
+  function navigate(target: Tab) {
+    if (!canLeave.current()) return;
+    if (
+      (draft || editingHistory || creating) &&
+      !confirm("Discard unsaved edits?")
+    )
+      return;
+    setCreating(false);
+    edit(undefined);
+    show(false);
+    guard(false);
+    go(target);
+    window.scrollTo(0, 0);
+  }
   return (
-    <main className={showNav ? "withNav" : ""}>
-      {copy && (
-        <section className="panel" role="alert">
-          <h3>Recovery copy needs review</h3>
-          <p>
-            The temporary edit could not be applied. Your last saved journal is
-            open. Download the separate copy before dismissing it.
-          </p>
-          <button
-            onClick={() => {
-              const a = document.createElement("a");
-              a.href = URL.createObjectURL(
-                new Blob([copy.raw], { type: "text/plain" }),
-              );
-              a.download = "mygym-" + mode + "-pending.txt";
-              a.click();
-              setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-            }}
-          >
-            Download pending edit
-          </button>
-          <button
-            onClick={() => {
-              if (
-                confirm(
-                  "Discard only this recovery copy? Your saved journal will stay intact.",
-                )
-              )
-                retain(store.dismissCopy(copy));
-            }}
-          >
-            Discard pending edit
-          </button>
-        </section>
-      )}
-      {mode === "demo" && (
-        <aside>
-          Demo mode · Sample data{" "}
-          {showNav && <button onClick={leave}>Exit demo</button>}
-        </aside>
-      )}
-      {screen === "home" && !settings && <InstallPrompt />}
-      {screen === "home" && !settings ? (
-        <Home store={store} data={data} go={go} settings={() => show(true)} />
-      ) : screen === "progress" ? (
-        <Progress data={data} store={store} />
-      ) : screen === "schedule" ? (
-        <Schedule data={data} store={store} back={() => go("home")} />
-      ) : screen === "history" ? (
-        <History
-          data={data}
-          store={store}
-          back={() => go("home")}
-          guard={guard}
-        />
-      ) : screen === "workout" ? (
-        <Workout
-          store={store}
-          data={data}
-          back={() => go("home")}
-          library={() => go("library")}
-        />
-      ) : draft ? (
-        <Editor {...draft} store={store} done={() => edit(undefined)} />
-      ) : settings ? (
-        <Preferences
-          data={data}
-          store={store}
-          leave={leave}
-          back={() => show(false)}
-        />
-      ) : (
-        <>
-          <header>
-            <div>
-              <small>MYGYM TRACKER</small>
-              <h2>Library</h2>
-            </div>
-            <button aria-label="Settings" onClick={() => show(true)}>
-              <Settings />
+    <WeightUnit.Provider value={data.unit}>
+      <main className="withNav">
+        {copy && (
+          <section className="panel" role="alert">
+            <h3>Recovery copy needs review</h3>
+            <p>
+              The temporary edit could not be applied. Your last saved journal
+              is open. Download the separate copy before dismissing it.
+            </p>
+            <button
+              onClick={() => {
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(
+                  new Blob([copy.raw], { type: "text/plain" }),
+                );
+                a.download = "mygym-" + mode + "-pending.txt";
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+              }}
+            >
+              Download pending edit
             </button>
-          </header>
-          <button className="primary" onClick={() => go("workout")}>
-            <Dumbbell />
-            {data.active ? "Resume workout" : "Start workout"}
-          </button>
-          <nav>
-            {["Routines", "Exercises"].map((name, i) => (
+            <button
+              onClick={() => {
+                if (
+                  confirm(
+                    "Discard only this recovery copy? Your saved journal will stay intact.",
+                  )
+                )
+                  retain(store.dismissCopy(copy));
+              }}
+            >
+              Discard pending edit
+            </button>
+          </section>
+        )}
+        {mode === "demo" && (
+          <aside>
+            Demo mode · Sample data{" "}
+            {!draft && !editingHistory && !creating && (
               <button
-                key={name}
-                className={routine === (i === 0) ? "active" : ""}
                 onClick={() => {
-                  tab(i === 0);
-                  filter(false);
+                  if (canLeave.current()) leave();
+                }}
+              >
+                Exit demo
+              </button>
+            )}
+          </aside>
+        )}
+        {screen === "home" && !settings && <InstallPrompt />}
+        {screen === "home" && !settings ? (
+          <Home store={store} data={data} go={go} settings={() => show(true)} />
+        ) : screen === "nutrition" ? (
+          <Nutrition data={data} store={store} />
+        ) : screen === "progress" ? (
+          <Progress data={data} store={store} />
+        ) : screen === "schedule" ? (
+          <Schedule
+            creating={creating}
+            create={setCreating}
+            data={data}
+            store={store}
+            back={() => go("home")}
+          />
+        ) : screen === "history" ? (
+          <History
+            data={data}
+            store={store}
+            back={() => go("home")}
+            guard={guard}
+          />
+        ) : screen === "workout" ? (
+          <Workout
+            canLeave={canLeave}
+            creating={creating}
+            create={setCreating}
+            store={store}
+            data={data}
+            back={() => go("home")}
+            library={() => go("library")}
+          />
+        ) : draft ? (
+          <Editor {...draft} store={store} done={() => edit(undefined)} />
+        ) : settings ? (
+          <Preferences
+            data={data}
+            store={store}
+            leave={leave}
+            back={() => show(false)}
+          />
+        ) : (
+          <>
+            <header>
+              <div>
+                <small>MYGYM TRACKER</small>
+                <h2>Library</h2>
+              </div>
+              <button aria-label="Settings" onClick={() => show(true)}>
+                <Settings />
+              </button>
+            </header>
+            <button className="primary" onClick={() => go("workout")}>
+              <Dumbbell />
+              {data.active ? "Resume workout" : "Start workout"}
+            </button>
+            <nav>
+              {["Routines", "Exercises"].map((name, i) => (
+                <button
+                  key={name}
+                  className={routine === (i === 0) ? "active" : ""}
+                  onClick={() => {
+                    tab(i === 0);
+                    filter(false);
+                    search("");
+                  }}
+                >
+                  {name}
+                </button>
+              ))}
+            </nav>
+            <header>
+              <label className="search">
+                <Search />
+                <input
+                  type="search"
+                  aria-label="Search"
+                  placeholder={"Search " + label + "s"}
+                  value={query}
+                  onChange={(e) => search(e.target.value)}
+                />
+              </label>
+              <button
+                aria-label="Archived"
+                aria-pressed={archived}
+                onClick={() => {
+                  filter(!archived);
                   search("");
                 }}
               >
-                {name}
+                <Archive />
               </button>
-            ))}
-          </nav>
-          <header>
-            <label className="search">
-              <Search />
-              <input
-                type="search"
-                aria-label="Search"
-                placeholder={"Search " + label + "s"}
-                value={query}
-                onChange={(e) => search(e.target.value)}
-              />
-            </label>
-            <button
-              aria-label="Archived"
-              aria-pressed={archived}
-              onClick={() => {
-                filter(!archived);
-                search("");
-              }}
-            >
-              <Archive />
-            </button>
-          </header>
-          {archived && <h3>Archived</h3>}
-          {rows.map((x) => {
-            const names =
-              "items" in x
-                ? x.items
-                    .map((id) => data.exercises.find((e) => e.id === id)!)
-                    .filter((e) => !e.archived)
-                    .map((e) => e.name)
-                : [];
-            return (
-              <button
-                className="row"
-                key={x.id}
-                onClick={() => edit({ base: data, item: x })}
-              >
-                <b>{routine ? <Layers /> : <Dumbbell />}</b>
-                <span>
-                  {x.name}
-                  <em>
-                    {"group" in x
-                      ? x.group + " · " + x.kind
-                      : names.length +
-                        " exercises · " +
-                        (names.join(", ") || "Add exercises")}
-                  </em>
-                </span>
-                <ChevronRight />
+            </header>
+            {archived && <h3>Archived</h3>}
+            {rows.map((x) => {
+              const names =
+                "items" in x
+                  ? x.items
+                      .map((id) => data.exercises.find((e) => e.id === id)!)
+                      .filter((e) => !e.archived)
+                      .map((e) => e.name)
+                  : [];
+              return (
+                <button
+                  className="row"
+                  key={x.id}
+                  onClick={() => edit({ base: data, item: x })}
+                >
+                  <b>{routine ? <Layers /> : <Dumbbell />}</b>
+                  <span>
+                    {x.name}
+                    <em>
+                      {"group" in x
+                        ? x.group + " · " + x.kind
+                        : names.length +
+                          " exercises · " +
+                          (names.join(", ") || "Add exercises")}
+                    </em>
+                  </span>
+                  <ChevronRight />
+                </button>
+              );
+            })}
+            {!rows.length && (
+              <p>
+                {query
+                  ? "No matches. Try another search."
+                  : archived
+                    ? "Nothing archived yet."
+                    : "Add your first " + label + "."}
+              </p>
+            )}
+            <div className="dock">
+              <button className="primary" onClick={add}>
+                <Plus />
+                New {label}
               </button>
-            );
-          })}
-          {!rows.length && (
-            <p>
-              {query
-                ? "No matches. Try another search."
-                : archived
-                  ? "Nothing archived yet."
-                  : "Add your first " + label + "."}
-            </p>
-          )}
-          <div className="dock">
-            <button className="primary" onClick={add}>
-              <Plus />
-              New {label}
-            </button>
-          </div>
-        </>
-      )}
-      {showNav && <Bottom screen={screen} go={go} />}
-    </main>
+            </div>
+          </>
+        )}
+        <Bottom screen={screen} go={navigate} />
+      </main>
+    </WeightUnit.Provider>
   );
 }
 
@@ -446,7 +480,12 @@ function Preferences({
             Object.keys(j.weights).length +
             " · Increment: " +
             j.weightStep +
-            " kg",
+            " " +
+            j.unit +
+            " · Food log days: " +
+            Object.keys(j.meals).length +
+            " · Water log days: " +
+            Object.keys(j.water).length,
         ].join("\n");
       }
       if (
@@ -500,7 +539,7 @@ function Preferences({
               const current = await store.read();
               const a = document.createElement("a");
               a.href = URL.createObjectURL(
-                new Blob([csv(current.history)], {
+                new Blob([csv(current.history, current.unit)], {
                   type: "text/csv;charset=utf-8",
                 }),
               );
@@ -556,6 +595,23 @@ function Preferences({
       <section className="panel">
         <h3>Workout settings</h3>
         <label>
+          Weight unit
+          <select
+            value={data.unit}
+            onChange={async (e) => {
+              try {
+                await store.save(data, { ...data, unit: e.target.value });
+                status("Weight unit saved.");
+              } catch (e) {
+                status(String(e));
+              }
+            }}
+          >
+            <option value="kg">Kilograms (kg)</option>
+            <option value="lb">Pounds (lb)</option>
+          </select>
+        </label>
+        <label>
           Weight increment
           <select
             value={data.weightStep}
@@ -573,7 +629,7 @@ function Preferences({
           >
             {weightSteps.map((step) => (
               <option key={step} value={step}>
-                {step} kg
+                {step} {data.unit}
               </option>
             ))}
           </select>
@@ -610,3 +666,4 @@ function Preferences({
 
 createRoot(document.getElementById("root")!).render(<App />);
 import "./dashboard.css";
+import "./polish.css";
