@@ -46,6 +46,14 @@ test("widget switches update Home, workout tools and navigation across reloads",
   await expect(page.locator(".stats")).toBeVisible();
   await expect(page.locator(".week")).toBeVisible();
   await expect(page.locator(".latest")).toBeVisible();
+  await expect(
+    page.locator(".latest + .journalWidgets:last-child"),
+  ).toBeVisible();
+  await click("Customize Home");
+  await toggle("Latest PRs");
+  await click("Home");
+  await expect(page.locator(".latest")).toHaveCount(0);
+  await expect(page.locator(".journalWidgets:last-child")).toBeVisible();
   await click("Workout");
   await expect(page.locator(".workoutTools")).toBeVisible();
 });

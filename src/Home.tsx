@@ -221,7 +221,6 @@ export function Home({
           </button>
           {error && <p role="alert">{error}</p>}
         </section>
-        <JournalWidgets data={data} go={go} />
         {visible(data, "week") && (
           <div className="panel weekCard">
             <div className="heading">
@@ -350,6 +349,7 @@ export function Home({
             )}
           </div>
         )}
+        <JournalWidgets data={data} go={go} />
       </div>
     </>
   );
