@@ -1,4 +1,4 @@
-import { features } from "./extras";
+import { features, permanentChoices, type Feature } from "./extras";
 import Dexie, { type Table } from "dexie";
 import { z } from "zod";
 import {
@@ -46,16 +46,17 @@ const defaults = {
   meals: {},
   water: {},
 };
+const legacyHidden = z.partialRecord(z.enum(features), z.iso.date().nullable());
 const schema = z
   .strictObject({
     app: z
       .enum(["MyGym Tracker", "Outlift"])
       .transform(() => "Outlift" as const),
-    version: z.literal(9),
+    version: z.literal(10),
     donations: z
       .array(z.iso.date())
       .refine((d) => new Set(d).size === d.length),
-    hidden: z.partialRecord(z.enum(features), z.iso.date().nullable()),
+    hidden: z.partialRecord(z.enum(features), z.literal(true)),
     options: z.strictObject({
       autoRest: z.boolean(),
       sound: z.boolean(),
@@ -167,7 +168,7 @@ export function starter(mode: Mode): Journal {
   if (mode === "demo") plan("Demo · Full Body", [11, 6, 1, 16, 23]);
   const journal: Journal = {
     app: "Outlift",
-    version: 9,
+    version: 10,
     donations: [],
     hidden: {},
     options: { ...preferences },
@@ -249,6 +250,17 @@ export function validate(input: unknown, mode: Mode) {
     input.version === 8
   )
     input = { ...input, donations: [], hidden: {}, version: 9 };
+  if (
+    input &&
+    typeof input === "object" &&
+    "version" in input &&
+    input.version === 9 &&
+    "hidden" in input
+  ) {
+    const old = legacyHidden.safeParse(input.hidden);
+    if (old.success)
+      input = { ...input, version: 10, hidden: permanentChoices(old.data) };
+  }
   const result = schema.safeParse(input);
   if (!result.success) throw Error("Invalid or unsupported Outlift backup.");
   if (result.data.mode !== mode)
@@ -329,6 +341,18 @@ export class Store {
           .table("library")
           .update("journal", { version: 9, donations: [], hidden: {} });
       });
+    this.db
+      .version(10)
+      .stores({ library: "" })
+      .upgrade(async (tx) => {
+        const library = tx.table("library");
+        const journal = await library.get("journal");
+        if (journal)
+          await library.update("journal", {
+            version: 10,
+            hidden: permanentChoices(legacyHidden.parse(journal.hidden)),
+          });
+      });
     this.drafts = this.db.table("drafts");
     this.library = this.db.table("library");
     this.db.on("populate", () => {
@@ -406,6 +430,17 @@ export class Store {
       }
       await this.drafts.delete("current");
       return done;
+    });
+  }
+  async setVisible(key: Feature, show: boolean) {
+    // Merge each tap with the latest preferences, without touching the active workout.
+    await this.db.transaction("rw", this.library, async () => {
+      const journal = await this.library.get("journal");
+      if (!journal) throw Error("Journal unavailable");
+      const hidden = { ...journal.hidden };
+      if (show) delete hidden[key];
+      else hidden[key] = true;
+      await this.library.update("journal", { hidden });
     });
   }
   async setOption(key: keyof WorkoutOptions, value: boolean) {

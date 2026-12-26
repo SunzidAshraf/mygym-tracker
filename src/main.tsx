@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   FlaskConical,
   Settings,
+  Eye,
   Plus,
   ChevronRight,
   Dumbbell,
@@ -172,10 +173,11 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
   const canLeave = useRef(() => true);
   const [creating, setCreating] = useState(false);
   const [settings, show] = useState(false);
+  const [widgets, customize] = useState(false);
   const [editingHistory, guard] = useState(false);
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [screen, settings]);
+  }, [screen, settings, widgets]);
   const [routine, tab] = useState(true);
   const [archived, filter] = useState(false);
   const [query, search] = useState("");
@@ -224,6 +226,7 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
     setCreating(false);
     edit(undefined);
     show(false);
+    customize(false);
     guard(false);
     go(target);
     window.scrollTo(0, 0);
@@ -233,7 +236,11 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
       <main
         className="withNav"
         data-view={
-          settings ? "settings" : draft || creating ? "editor" : screen
+          settings || widgets
+            ? "settings"
+            : draft || creating
+              ? "editor"
+              : screen
         }
       >
         <RestAlerts active={data.active} options={data.options} />
@@ -285,9 +292,21 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
             )}
           </aside>
         )}
-        {screen === "home" && !settings && <InstallPrompt />}
-        {screen === "home" && !settings ? (
-          <Home store={store} data={data} go={go} settings={() => show(true)} />
+        {screen === "home" && !settings && !widgets && <InstallPrompt />}
+        {widgets ? (
+          <FeatureSettings
+            data={data}
+            store={store}
+            back={() => customize(false)}
+          />
+        ) : screen === "home" && !settings ? (
+          <Home
+            customize={() => customize(true)}
+            store={store}
+            data={data}
+            go={go}
+            settings={() => show(true)}
+          />
         ) : screen === "runs" || screen === "sports" || screen === "blood" ? (
           <Journals
             key={screen}
@@ -330,6 +349,7 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
           <Editor {...draft} store={store} done={() => edit(undefined)} />
         ) : settings ? (
           <Preferences
+            customize={() => customize(true)}
             data={data}
             store={store}
             leave={leave}
@@ -436,13 +456,14 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
             </div>
           </>
         )}
-        <Bottom screen={screen} go={navigate} />
+        <Bottom data={data} screen={screen} go={navigate} />
       </main>
     </WeightUnit.Provider>
   );
 }
 
 function Preferences({
+  customize,
   data,
   store,
   leave,
@@ -451,6 +472,7 @@ function Preferences({
   data: Journal;
   store: Store;
   leave: () => void;
+  customize: () => void;
   back: () => void;
 }) {
   const [message, status] = useState("");
@@ -538,12 +560,18 @@ function Preferences({
           <ArrowLeft />
         </button>
         <div>
-          <small>OUTLIFT 2.3</small>
+          <small>OUTLIFT 2.4</small>
           <h2>Settings</h2>
         </div>
       </header>
       <AppearanceSettings mode={data.mode} />
-      <FeatureSettings data={data} store={store} />
+      <button className="row widgetEntry" onClick={customize}>
+        <b>
+          <Eye />
+        </b>
+        <span>Show or hide sections</span>
+        <ChevronRight />
+      </button>
       <h3>Local backup</h3>
       <p>
         Last backup ·{" "}

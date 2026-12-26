@@ -85,6 +85,37 @@ test("upgrade a phase one database and a phase one export", async () => {
   });
   expect(validate(original, "personal")).toEqual(await personal.read());
 });
+test("a v9 journal keeps its active workout and concurrent widget changes", async () => {
+  const { active, ...base } = starter("personal");
+  const draft = start({ ...base, active });
+  const db = new Dexie("mygym-personal");
+  db.version(9).stores({ library: "", drafts: "" });
+  await db
+    .table("library")
+    .add(
+      {
+        ...base,
+        version: 9,
+        hidden: { sports: null, blood: "9999-01-01", recent: "2000-01-01" },
+      },
+      "journal",
+    );
+  await db.table("drafts").add(draft, "current");
+  db.close();
+  expect((await personal.read()).hidden).toEqual({ sports: true, blood: true });
+  await Promise.all([
+    personal.setVisible("sports", true),
+    personal.setVisible("runs", false),
+    personal.setVisible("week", false),
+  ]);
+  const saved = await personal.read();
+  expect(saved.active).toEqual(draft);
+  expect(saved.hidden).toEqual({ blood: true, runs: true, week: true });
+  expect(validate(JSON.parse(JSON.stringify(saved)), "personal")).toEqual(
+    saved,
+  );
+});
+
 test("v7 active workout survives upgrade, clock changes, finish and backup", async () => {
   const j = starter("personal");
   const { active, ...base } = j;
@@ -136,7 +167,7 @@ test("v4 upgrade keeps history, body weights and the active draft", async () => 
   expect(upgraded).toEqual({
     ...old,
     active: draft,
-    version: 9,
+    version: 10,
     weightStep: 2.5,
   });
   expect(validate({ ...old, active: draft }, "personal")).toEqual(upgraded);
@@ -288,7 +319,7 @@ test("reject broken references, unknown fields, wrong versions and stale writes"
   for (const changes of [
     { exercises: [] },
     { future: true },
-    { version: 10 },
+    { version: 11 },
     { weightStep: 0 },
     { routines: [...j.routines, j.routines[0]] },
   ]) {

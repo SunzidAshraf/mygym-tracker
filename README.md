@@ -1,6 +1,6 @@
-# Outlift 2.3
+# Outlift 2.4
 
-Open **Home → ☰ More journals** for Running & marathons, Sports & activities or Blood donation. In **Settings → Show & hide**, hide optional features until tomorrow, for a week or until you turn them back on. Hiding preserves records and shared history.
+Open a journal directly from Home. Tap the sliders icon on Home or **Settings → Show or hide sections** to choose Home widgets, overview cards, workout controls and navigation shortcuts. Home and Workout stay available. Changes save locally, and hiding a widget keeps its records. Previously timed choices become permanent switches based on visibility at upgrade.
 
 **Focus** in a workout opens one set and its rest timer in a full-window view. Use the checkmark to log the set, then Next set. Exit or review to return to the workout. This uses the same draft, timer and autosave as the standard logger.
 
@@ -9,6 +9,8 @@ Donation dates are private journal entries included in JSON backups. The four-ca
 The same journal works across screen sizes. From 720 CSS pixels, dashboards and charts use two columns and the workout logger shows up to three recent sessions for each exercise. At 1,000 pixels, the six navigation buttons move to a sidebar. Resizing keeps the current workout open. Different devices and browser profiles have separate local journals. Use JSON backup and restore to transfer a journal.
 
 <img src="docs/focus.png" width="240" alt="Focused workout logging"> <img src="docs/runs.png" width="240" alt="Marathon history and average pace">
+
+<img src="docs/widgets.png" width="240" alt="Switches for Home widgets and other sections">
 
 ## Workout tools
 
@@ -95,7 +97,7 @@ Open the printed localhost address. In another terminal run `npm run e2e` with C
 
 ## Architecture and decisions
 
-React renders the selected mode and library. Editor.tsx keeps a library draft until Save. The Store in src/data.ts is the only IndexedDB interface. Dexie schema v9 keeps the active workout separate from the library and finished sessions. A transaction checks the revision before writing. Zod validates imports and saved data, including backups from versions 1 through 8. A temporary localStorage copy covers the interval before IndexedDB confirms a workout edit.
+React renders the selected mode and library. Editor.tsx keeps a library draft until Save. The Store in src/data.ts is the only IndexedDB interface. Dexie schema v10 keeps the active workout separate from the library and finished sessions. A transaction checks the revision before writing. Zod validates imports and saved data, including backups from versions 1 through 9. A temporary localStorage copy covers the interval before IndexedDB confirms a workout edit.
 
 Vite builds relative asset URLs for a repository subpath. Workbox caches the app files. The browser stores journal data separately in IndexedDB. Future database changes need additive, tested migrations and backward-compatible backup readers.
 

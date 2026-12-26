@@ -1,4 +1,4 @@
-import { MoreMenu } from "./Journals";
+import { JournalWidgets } from "./Journals";
 import { visible, type JournalPage } from "./extras";
 import { Logo, DumbbellArt } from "./Brand";
 import { useState, useEffect, useMemo } from "react";
@@ -13,6 +13,7 @@ import {
   History,
   ChartNoAxesCombined,
   Settings,
+  SlidersHorizontal,
   BookOpen,
   ArrowRight,
   Check,
@@ -34,9 +35,11 @@ export const tabs = [
 ] as const;
 export type Tab = (typeof tabs)[number];
 export function Bottom({
+  data,
   screen,
   go,
 }: {
+  data: Journal;
   screen: string;
   go: (tab: Tab) => void;
 }) {
@@ -44,6 +47,8 @@ export function Bottom({
     <nav aria-label="Main" className="bottom">
       <Logo />
       {tabs.map((tab, i) => {
+        if (tab !== "home" && tab !== "workout" && !visible(data, tab))
+          return null;
         const Icon = [
           House,
           CalendarDays,
@@ -80,6 +85,7 @@ export function useToday() {
   return day;
 }
 export function Home({
+  customize,
   data,
   store,
   go,
@@ -89,6 +95,7 @@ export function Home({
   store: Store;
   go: (page: Tab | "library" | JournalPage) => void;
   settings: () => void;
+  customize: () => void;
 }) {
   const today = useToday();
   const week = periodStart("Week", today);
@@ -153,7 +160,9 @@ export function Home({
           <Logo />
           <h2>Home</h2>
         </div>
-        <MoreMenu data={data} go={go} today={today} />
+        <button aria-label="Customize Home" onClick={customize}>
+          <SlidersHorizontal />
+        </button>
         <button aria-label="Library" onClick={() => go("library")}>
           <BookOpen />
         </button>
@@ -169,7 +178,12 @@ export function Home({
           <ChevronRight />
         </button>
       )}
-      <div className="dashboard">
+      <div
+        className="dashboard"
+        data-summary={
+          Number(visible(data, "week")) + Number(visible(data, "stats"))
+        }
+      >
         <section className="today">
           <small>
             {dateOf(today)
@@ -207,61 +221,66 @@ export function Home({
           </button>
           {error && <p role="alert">{error}</p>}
         </section>
-        <div className="panel">
-          <div className="heading">
-            <h3>This week</h3>
-            <em>
-              Streak · {run} {run === 1 ? "day" : "days"}
-            </em>
-            <button aria-label="Open calendar" onClick={() => go("schedule")}>
-              <ChevronRight />
-            </button>
+        <JournalWidgets data={data} go={go} />
+        {visible(data, "week") && (
+          <div className="panel weekCard">
+            <div className="heading">
+              <h3>This week</h3>
+              <em>
+                Streak · {run} {run === 1 ? "day" : "days"}
+              </em>
+              <button aria-label="Open calendar" onClick={() => go("schedule")}>
+                <ChevronRight />
+              </button>
+            </div>
+            <div className="week">
+              {days.map((day, i) => {
+                const key = offset(week, i),
+                  state = dayState(data, key, today);
+                return (
+                  <div
+                    key={day}
+                    aria-label={
+                      day +
+                      " " +
+                      state +
+                      (outdoorDays.has(key) ? " · Activity logged" : "")
+                    }
+                    data-sport={outdoorDays.has(key) || undefined}
+                    className={state + (key === today ? " now" : "")}
+                  >
+                    <em>{day.slice(0, 3)}</em>
+                    <span>
+                      {state === "Completed" ? (
+                        <Check size={16} />
+                      ) : (
+                        Number(key.slice(-2))
+                      )}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
-          <div className="week">
-            {days.map((day, i) => {
-              const key = offset(week, i),
-                state = dayState(data, key, today);
-              return (
-                <div
-                  key={day}
-                  aria-label={
-                    day +
-                    " " +
-                    state +
-                    (outdoorDays.has(key) ? " · Activity logged" : "")
-                  }
-                  data-sport={outdoorDays.has(key) || undefined}
-                  className={state + (key === today ? " now" : "")}
-                >
-                  <em>{day.slice(0, 3)}</em>
-                  <span>
-                    {state === "Completed" ? (
-                      <Check size={16} />
-                    ) : (
-                      Number(key.slice(-2))
-                    )}
-                  </span>
-                </div>
-              );
-            })}
+        )}
+        {visible(data, "stats") && (
+          <div className="stats">
+            <section className="panel">
+              <small>TOTAL WORKOUTS</small>
+              <h2>{rows.length}</h2>
+            </section>
+            <section className="panel">
+              <small>
+                GYM DAYS ·{" "}
+                {dateOf(today)
+                  .toLocaleDateString("en", { month: "short" })
+                  .toUpperCase()}
+              </small>
+              <h2>{month.size}</h2>
+            </section>
           </div>
-        </div>
-        <div className="stats">
-          <section className="panel">
-            <small>TOTAL WORKOUTS</small>
-            <h2>{rows.length}</h2>
-          </section>
-          <section className="panel">
-            <small>
-              GYM DAYS ·{" "}
-              {dateOf(today)
-                .toLocaleDateString("en", { month: "short" })
-                .toUpperCase()}
-            </small>
-            <h2>{month.size}</h2>
-          </section>
-        </div>
-        {visible(data, "recent", today) && (
+        )}
+        {visible(data, "recent") && (
           <>
             <button className="row lastWorkout" onClick={() => go("history")}>
               <b>
@@ -315,7 +334,7 @@ export function Home({
             </section>
           </>
         )}
-        {visible(data, "records", today) && (
+        {visible(data, "records") && (
           <div className="panel latest">
             <h3>
               <Trophy size={18} /> Latest PRs

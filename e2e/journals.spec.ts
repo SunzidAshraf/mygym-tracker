@@ -12,7 +12,6 @@ test("journals, hidden features and private reminders offline", async ({
   });
   await context.setOffline(true);
   await click("Open my journal");
-  await click("More journals");
   await click("Running & marathons");
   await p.getByLabel("Run type").selectOption("Marathon");
   await click("Log run");
@@ -23,7 +22,6 @@ test("journals, hidden features and private reminders offline", async ({
   await expect(p.locator(".journalHero")).toContainText("5:41 /km");
   await p.screenshot({ path: "docs/runs.png" });
   await click("Home");
-  await click("More journals");
   await click("Blood donation");
   const date = p.getByLabel("Donation date");
   await date.fill("2025-10-31");
@@ -34,19 +32,23 @@ test("journals, hidden features and private reminders offline", async ({
   await expect(p.locator(".milestone")).toContainText("Four-month reminder");
   await click("Home");
   await click("Settings");
-  await p.getByText("Show & hide", { exact: true }).click();
-  await p.getByLabel("Blood donation").selectOption("hide");
-  await expect(p.getByLabel("Blood donation")).toHaveValue("hide");
-  await p.reload();
-  await click("More journals");
-  await expect(p.getByText("Blood donation", { exact: true })).toHaveCount(0);
-  await click("Close");
-  await click("Settings");
-  await p.getByText("Show & hide", { exact: true }).click();
-  await p.getByLabel("Blood donation").selectOption("show");
-  await expect(p.getByLabel("Blood donation")).toHaveValue("show");
+  await click("Show or hide sections");
+  const blood = p.getByRole("switch", { name: "Blood donation" });
+  await blood.click();
+  await expect(blood).toHaveAttribute("aria-checked", "false");
   await click("Home");
-  await click("More journals");
+  await expect(p.getByRole("button", { name: "Blood donation" })).toHaveCount(
+    0,
+  );
+  await p.reload();
+  await click("Customize Home");
+  await expect(blood).toHaveAttribute("aria-checked", "false");
+  await blood.click();
+  await expect(blood).toHaveAttribute("aria-checked", "true");
+  await click("Back");
+  await expect(p.getByRole("button", { name: "Blood donation" })).toContainText(
+    "Last donation",
+  );
   await click("Blood donation");
   await expect(p.getByText("History · 2")).toBeVisible();
   p.once("dialog", (d) => d.accept());

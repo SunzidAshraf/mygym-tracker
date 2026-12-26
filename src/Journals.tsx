@@ -1,22 +1,18 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect } from "react";
 import {
   ArrowLeft,
   ChevronRight,
-  ChevronDown,
-  Menu,
-  X,
   Footprints,
   Trophy,
   Droplet,
   Plus,
   Trash2,
-  SlidersHorizontal,
 } from "lucide-react";
-import { dateOf, localDate, offset } from "./calendar";
+import { dateOf, localDate } from "./calendar";
 import type { Journal, Store } from "./data";
 import {
   visible,
-  features,
+  type Feature,
   labels,
   reminder,
   activityList,
@@ -36,127 +32,136 @@ const format = (date: string) =>
     month: "short",
     year: "numeric",
   });
-export function MoreMenu({
+const journalKeys = ["runs", "sports", "blood"] as const;
+export function JournalWidgets({
   data,
   go,
-  today,
 }: {
   data: Journal;
   go: (page: JournalPage) => void;
-  today: string;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const items = (["runs", "sports", "blood"] as const).filter((k) =>
-    visible(data, k, today),
-  );
+  const items = journalKeys.filter((key) => visible(data, key));
   if (!items.length) return null;
+  function summary(key: JournalPage) {
+    if (key === "blood") {
+      const last = [...data.donations].sort().at(-1);
+      return last
+        ? "Last donation · " + format(last)
+        : "Track your donation dates";
+    }
+    const last = activityList(data, key === "runs")[0];
+    if (!last)
+      return key === "runs"
+        ? "Track distance and pace"
+        : "Log a match or activity";
+    const x = last.blocks[0].sets[0];
+    const rate = key === "runs" ? pace(x.first, x.second) : "";
+    return [
+      last.name,
+      new Date(last.started).toLocaleDateString(undefined, {
+        day: "numeric",
+        month: "short",
+      }),
+      rate,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
   return (
-    <>
-      <button
-        aria-label="More journals"
-        aria-haspopup="dialog"
-        onClick={() => ref.current?.showModal()}
-      >
-        <Menu />
-      </button>
-      <dialog
-        className="timerDialog journalMenu"
-        ref={ref}
-        aria-label="More journals"
-      >
-        <header>
-          <div>
-            <h3>More journals</h3>
-          </div>
-          <button aria-label="Close" onClick={() => ref.current?.close()}>
-            <X />
+    <section className="journalWidgets panel" aria-label="My journals">
+      {items.map((key) => {
+        const Icon =
+          key === "runs" ? Footprints : key === "sports" ? Trophy : Droplet;
+        return (
+          <button
+            key={key}
+            className="row"
+            aria-label={labels[key]}
+            onClick={() => go(key)}
+          >
+            <b>
+              <Icon />
+            </b>
+            <span>
+              {labels[key]}
+              <em>{summary(key)}</em>
+            </span>
+            <ChevronRight />
           </button>
-        </header>
-        {items.map((k) => {
-          const Icon =
-            k === "blood" ? Droplet : k === "runs" ? Footprints : Trophy;
-          return (
-            <button
-              className="row"
-              key={k}
-              onClick={() => {
-                ref.current?.close();
-                go(k);
-              }}
-            >
-              <b>
-                <Icon />
-              </b>
-              <span>{labels[k]}</span>
-              <ChevronRight />
-            </button>
-          );
-        })}
-        <em>Customize in Settings → Show & hide</em>
-      </dialog>
-    </>
+        );
+      })}
+    </section>
   );
 }
 
-export function FeatureSettings({ data, store }: Props) {
+const groups = [
+  ["Home widgets", journalKeys],
+  ["Home overview", ["week", "stats", "recent", "records"]],
+  ["Workout", ["tools", "focus"]],
+  ["Navigation shortcuts", ["schedule", "history", "progress", "nutrition"]],
+] as const;
+
+export function FeatureSettings({
+  data,
+  store,
+  back,
+}: Props & { back: () => void }) {
   const [error, report] = useState("");
-  const [busy, lock] = useState(false);
-  const today = localDate();
+  const [saving, setSaving] = useState<Partial<Record<Feature, boolean>>>({});
+  async function toggle(key: Feature, show: boolean) {
+    report("");
+    setSaving((previous) => ({ ...previous, [key]: show }));
+    try {
+      await store.setVisible(key, show);
+    } catch {
+      report("Could not save " + labels[key] + ". Try again.");
+    } finally {
+      setSaving((previous) => {
+        const next = { ...previous };
+        delete next[key];
+        return next;
+      });
+    }
+  }
   return (
-    <details className="panel featureSettings">
-      <summary>
-        <SlidersHorizontal />
-        Show & hide
-        <ChevronDown />
-      </summary>
-      <p>
-        Hiding a shortcut keeps its data. Activities remain in History and
-        Progress.
-      </p>
-      {features.map((key) => (
-        <label key={key}>
-          {labels[key]}
-          <select
-            disabled={busy}
-            value={
-              visible(data, key, today) ? "show" : (data.hidden[key] ?? "hide")
-            }
-            onChange={async (e) => {
-              const hidden = { ...data.hidden };
-              const value = e.target.value;
-              if (value === "show") delete hidden[key];
-              else hidden[key] = value === "hide" ? null : value;
-              lock(true);
-              try {
-                await store.save(data, { ...data, hidden });
-                report("");
-              } catch (e) {
-                report(String(e));
-              } finally {
-                lock(false);
-              }
-            }}
-          >
-            <option value="show">Show</option>
-            <option value="hide">Hide</option>
-            {[
-              ...new Set([
-                offset(today, 1),
-                offset(today, 7),
-                data.hidden[key],
-              ]),
-            ].map((d) =>
-              d && d > today ? (
-                <option value={d} key={d}>
-                  Hide until {format(d)}
-                </option>
-              ) : null,
-            )}
-          </select>
-        </label>
-      ))}
+    <div className="featureSettings">
+      <header>
+        <button aria-label="Back" onClick={back}>
+          <ArrowLeft />
+        </button>
+        <div>
+          <h2>Show or hide sections</h2>
+          <p>Changes save automatically. Hidden sections keep their data.</p>
+        </div>
+      </header>
       {error && <p role="alert">{error}</p>}
-    </details>
+      {groups.map(([heading, keys]) => (
+        <section key={heading}>
+          <h3>{heading}</h3>
+          <div className="panel">
+            {keys.map((key) => {
+              const enabled = saving[key] ?? visible(data, key);
+              return (
+                <button
+                  key={key}
+                  role="switch"
+                  aria-checked={enabled}
+                  disabled={saving[key] !== undefined}
+                  onClick={() => toggle(key, !enabled)}
+                >
+                  {labels[key]}
+                  <span aria-hidden="true" />
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+      <p>
+        Home and Workout always stay in navigation. Hiding a shortcut keeps the
+        section available from linked widgets.
+      </p>
+    </div>
   );
 }
 

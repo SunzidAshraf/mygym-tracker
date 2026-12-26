@@ -50,7 +50,6 @@ test("offline activities, marathon distance, custom sports and history", async (
   });
   await click("Open my journal");
   await context.setOffline(true);
-  await click("More journals");
   await click("Sports & activities");
   await click("Log activity");
   const sport = p.getByLabel("Activity type");
@@ -86,7 +85,6 @@ test("offline activities, marathon distance, custom sports and history", async (
   await click("Start empty workout");
   await expect(p.getByRole("button", { name: "Log activity" })).toHaveCount(0);
   await click("Home");
-  await click("More journals");
   await click("Running & marathons");
   await click("Log run");
   await sport.selectOption("Marathon");

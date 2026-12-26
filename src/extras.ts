@@ -9,6 +9,12 @@ export const features = [
   "focus",
   "records",
   "recent",
+  "week",
+  "stats",
+  "schedule",
+  "history",
+  "progress",
+  "nutrition",
 ] as const;
 export type Feature = (typeof features)[number];
 export type JournalPage = "runs" | "sports" | "blood";
@@ -18,12 +24,29 @@ export const labels: Record<Feature, string> = {
   blood: "Blood donation",
   tools: "Workout tools",
   focus: "Focus button",
-  records: "Latest PRs on Home",
-  recent: "Recent sessions on Home",
+  records: "Latest PRs",
+  week: "This week",
+  stats: "Workout totals",
+  schedule: "Schedule",
+  history: "History",
+  progress: "Progress",
+  nutrition: "Nutrition",
+  recent: "Recent sessions",
 };
-export function visible(data: Journal, key: Feature, today = localDate()) {
-  const until = data.hidden[key];
-  return until === undefined || (until !== null && today >= until);
+export function visible(data: Journal, key: Feature) {
+  return !data.hidden[key];
+}
+// Convert the old date-based choices once, preserving what is currently visible.
+export function permanentChoices(
+  old: Partial<Record<Feature, string | null>>,
+  today = localDate(),
+) {
+  const hidden: Partial<Record<Feature, true>> = {};
+  for (const key of features) {
+    const until = old[key];
+    if (until === null || (until && until > today)) hidden[key] = true;
+  }
+  return hidden;
 }
 export function reminder(last: string) {
   const d = dateOf(last);
