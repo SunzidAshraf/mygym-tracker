@@ -1,3 +1,4 @@
+import { RestAlerts, TrainingOptions } from "./TrainingTools";
 import { Logo, DumbbellArt } from "./Brand";
 import { AppearanceSettings, ThemeProvider } from "./Appearance";
 import { OfflineStatus } from "./OfflineStatus";
@@ -228,6 +229,7 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
   return (
     <WeightUnit.Provider value={data.unit}>
       <main className="withNav">
+        <RestAlerts active={data.active} options={data.options} />
         {copy && (
           <section className="panel" role="alert">
             <h3>Recovery copy needs review</h3>
@@ -516,7 +518,10 @@ function Preferences({
         <button aria-label="Back" onClick={back}>
           <ArrowLeft />
         </button>
-        <h2>Settings</h2>
+        <div>
+          <small>OUTLIFT 2.0</small>
+          <h2>Settings</h2>
+        </div>
       </header>
       <AppearanceSettings mode={data.mode} />
       <h3>Local backup</h3>
@@ -598,6 +603,7 @@ function Preferences({
       )}
       <section className="panel">
         <h3>Workout settings</h3>
+        <TrainingOptions data={data} store={store} />
         <label>
           Weight unit
           <select
@@ -672,3 +678,4 @@ createRoot(document.getElementById("root")!).render(<App />);
 import "./dashboard.css";
 import "./polish.css";
 import "./theme.css";
+import "./training.css";

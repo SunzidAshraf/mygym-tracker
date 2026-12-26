@@ -95,7 +95,7 @@ test("v4 upgrade keeps history, body weights and the active draft", async () => 
   expect(upgraded).toEqual({
     ...old,
     active: draft,
-    version: 6,
+    version: 7,
     weightStep: 2.5,
   });
   expect(validate({ ...old, active: draft }, "personal")).toEqual(upgraded);
@@ -247,7 +247,7 @@ test("reject broken references, unknown fields, wrong versions and stale writes"
   for (const changes of [
     { exercises: [] },
     { future: true },
-    { version: 7 },
+    { version: 8 },
     { weightStep: 0 },
     { routines: [...j.routines, j.routines[0]] },
   ]) {

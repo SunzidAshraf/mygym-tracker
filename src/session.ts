@@ -12,7 +12,23 @@ const entry = z.strictObject({
   type: z.enum(["Work", "Warm-up", "Drop"]),
 });
 export type Entry = z.infer<typeof entry>;
+export const target = z
+  .strictObject({
+    sets: z.int().min(1).max(100),
+    first: z.string().regex(/^(?:\d{1,6}(?:[.,]\d{1,3})?)?$/),
+    second: z.string().regex(/^(?:\d{1,6}(?:[.,]\d{1,3})?)?$/),
+    unit: z.enum(["kg", "lb"]),
+    kind: z.enum(["Weighted", "Assisted", "Bodyweight", "Cardio"]),
+  })
+  .refine((t) =>
+    t.kind === "Cardio"
+      ? !t.first || Number(t.first.replace(",", ".")) > 0
+      : (!t.second || (/^\d+$/.test(t.second) && +t.second > 0)) &&
+        (t.kind !== "Bodyweight" || !t.first),
+  );
+export type Target = z.infer<typeof target>;
 const block = z.strictObject({
+  target: target.optional(),
   id: z.uuid(),
   name: z.string().trim().min(1).max(80),
   group: z.string().trim().min(1).max(80),
@@ -27,6 +43,31 @@ const timestamp = z
   .int()
   .min(0)
   .max(Date.UTC(9999, 11, 31, 23, 59, 59, 999));
+function validRemoval(s: {
+  blocks: Block[];
+  ended: number | null;
+  removed?:
+    | { type: "set"; blockId: string; item: Entry }
+    | { type: "exercise"; item: Block };
+}) {
+  const r = s.removed;
+  if (!r) return true;
+  if (s.ended !== null) return false;
+  if (r.type === "exercise") {
+    const b = r.item;
+    return (
+      !s.blocks.some((x) => x.id === b.id) &&
+      new Set(b.sets.map((x) => x.id)).size === b.sets.length &&
+      b.sets.every((x) => !x.completed || validEntry(b, x))
+    );
+  }
+  const b = s.blocks.find((x) => x.id === r.blockId);
+  return (
+    !!b &&
+    !b.sets.some((x) => x.id === r.item.id) &&
+    (!r.item.completed || validEntry(b, r.item))
+  );
+}
 export const session = z
   .strictObject({
     id: z.uuid(),
@@ -41,9 +82,27 @@ export const session = z
       seconds: z.int().min(1).max(3600).optional(),
     }),
     blocks: z.array(block),
+    removed: z
+      .discriminatedUnion("type", [
+        z.strictObject({
+          type: z.literal("set"),
+          blockId: z.uuid(),
+          index: z.int().nonnegative(),
+          item: entry,
+        }),
+        z.strictObject({
+          type: z.literal("exercise"),
+          index: z.int().nonnegative(),
+          item: block,
+          previous: z.uuid().optional(),
+          linkedNext: z.uuid().optional(),
+        }),
+      ])
+      .optional(),
   })
   .refine(
     (s) =>
+      validRemoval(s) &&
       (!s.outdoor ||
         (s.ended !== null &&
           s.blocks.length === 1 &&
@@ -117,7 +176,23 @@ export function start(j: Journal, r?: Routine): Session {
   const blocks: Block[] = [];
   for (const id of r?.items ?? []) {
     const e = j.exercises.find((x) => x.id === id && !x.archived);
-    if (e) blocks.push(newBlock(e, j.history));
+    if (!e) continue;
+    const block = newBlock(e, j.history);
+    const plan = r?.targets?.[id];
+    if (plan && plan.kind === e.kind) {
+      block.target = { ...plan };
+      const work = block.sets.filter((x) => x.type === "Work");
+      block.sets = Array.from({ length: plan.sets }, (_, i) => {
+        const row = newSet(work[i] ?? work.at(-1));
+        if (plan.first) {
+          row.first = plan.first;
+          if (e.kind !== "Cardio") row.unit = plan.unit;
+        }
+        if (plan.second) row.second = plan.second;
+        return row;
+      });
+    }
+    blocks.push(block);
   }
   return {
     id: crypto.randomUUID(),

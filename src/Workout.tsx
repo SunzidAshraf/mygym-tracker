@@ -1,3 +1,5 @@
+import { WorkoutTools, targetText, useScreenAwake } from "./TrainingTools";
+import { removeBlock, undoRemoval, updateBlock } from "./training";
 import { ActivityLog } from "./ActivityLog";
 import { Footprints, ChevronRight } from "lucide-react";
 import { Editor } from "./Editor";
@@ -194,6 +196,7 @@ export function Workout({
       </button>
       {activityButton}
       <button onClick={library}>Library</button>
+      <WorkoutTools data={data} store={store} />
       <h3>Choose a routine</h3>
       {data.routines
         .filter((r) => !r.archived)
@@ -327,6 +330,7 @@ function Logger({
   finish: (s: Session) => void;
 }) {
   const [s, render] = useState(initial);
+  const awake = useScreenAwake(data.options.awake);
   const [status, update] = useState("Saved");
   const [error, report] = useState("");
   const [busy, lock] = useState(false);
@@ -442,6 +446,10 @@ function Logger({
 
   function move(index: number, to: number) {
     edit((d) => {
+      if (to < 0) {
+        removeBlock(d, index);
+        return;
+      }
       const order = d.blocks.map((b) => b.id);
       const [item] = d.blocks.splice(index, 1);
       if (to >= 0) d.blocks.splice(to, 0, item);
@@ -468,6 +476,7 @@ function Logger({
         <div>
           <small>{status}</small>
           <h2>{s.name}</h2>
+          {awake && <em>{awake}</em>}
         </div>
       </header>
       {error && (
@@ -509,6 +518,7 @@ function Logger({
           </button>
         </section>
       )}
+      <WorkoutTools data={data} store={store} />
       <Clock s={s} set={(t) => edit((d) => (d.timer = t))} />
       {!s.blocks.length && <p>Add an exercise to log your first set.</p>}
       {s.blocks.map((b, i) => {
@@ -565,14 +575,23 @@ function Logger({
                 </div>
               </details>
             </article>
+            {b.target && (
+              <div className="goal">
+                Target · {targetText(b.target, data.unit)}
+              </div>
+            )}
             {hint && <p>{hint}</p>}
             <SetRows
               weightStep={data.weightStep}
               block={b}
-              previous={
+              previous={(
                 previousSets.get(b.id + b.kind) ?? lastSets(data.history, b)
+              ).filter((row) => !b.target || row.type === "Work")}
+              change={(fn) =>
+                edit((d) =>
+                  updateBlock(d, i, fn, data.options.autoRest, Date.now()),
+                )
               }
-              change={(fn) => edit((d) => fn(d.blocks[i]))}
             />
             <textarea
               rows={1}
@@ -597,7 +616,16 @@ function Logger({
               return;
             }
             const exercise = available.find((x) => x.id === e.target.value)!;
-            edit((d) => d.blocks.push(newBlock(exercise, data.history)));
+            edit((d) => {
+              if (
+                d.removed?.type === "exercise" &&
+                d.removed.item.id === exercise.id
+              ) {
+                undoRemoval(d);
+                return;
+              }
+              d.blocks.push(newBlock(exercise, data.history));
+            });
           }}
         >
           <option value="" disabled>
@@ -607,6 +635,9 @@ function Logger({
           {available.map((e) => (
             <option value={e.id} key={e.id}>
               {e.name} · {e.kind}
+              {s.removed?.type === "exercise" && s.removed.item.id === e.id
+                ? " · Restore"
+                : ""}
             </option>
           ))}
         </select>
@@ -622,6 +653,14 @@ function Logger({
       {activityButton}
       <button onClick={() => exit("discard")}>Discard workout</button>
       <div className="dock">
+        {s.removed && (
+          <button className="undo" onClick={() => edit(undoRemoval)}>
+            Undo remove{" "}
+            {s.removed.type === "set"
+              ? "set " + (s.removed.index + 1)
+              : s.removed.item.name}
+          </button>
+        )}
         {work.length > 0 && (
           <div className="workProgress">
             <span>

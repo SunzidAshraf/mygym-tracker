@@ -1,6 +1,6 @@
 import Dexie, { type Table } from "dexie";
 import { z } from "zod";
-import { session, resetTimer, type Session } from "./session";
+import { target, session, resetTimer, type Session } from "./session";
 import { calendar } from "./calendar";
 import { seedDemo } from "./dashboard";
 
@@ -17,7 +17,18 @@ const exercise = z.strictObject({
   notes: z.string().max(3000),
   kind: z.enum(kinds),
 });
-const routine = z.strictObject({ ...common, items: z.array(id) });
+const routine = z.strictObject({
+  ...common,
+  items: z.array(id),
+  targets: z.record(id, target).optional(),
+});
+const preferences = {
+  autoRest: true,
+  sound: false,
+  vibrate: false,
+  awake: false,
+};
+export type WorkoutOptions = typeof preferences;
 export type Exercise = z.infer<typeof exercise>;
 export type Routine = z.infer<typeof routine>;
 const defaults = {
@@ -33,7 +44,13 @@ const schema = z
     app: z
       .enum(["MyGym Tracker", "Outlift"])
       .transform(() => "Outlift" as const),
-    version: z.literal(6),
+    version: z.literal(7),
+    options: z.strictObject({
+      autoRest: z.boolean(),
+      sound: z.boolean(),
+      vibrate: z.boolean(),
+      awake: z.boolean(),
+    }),
     unit: z.enum(["kg", "lb"]),
     restSeconds: z.int().min(1).max(3600),
     waterGoal: z.int().positive().nullable(),
@@ -67,6 +84,8 @@ const schema = z
       : data.history;
     if (
       data.active?.ended != null ||
+      (data.active?.removed?.type === "exercise" &&
+        !ids.has(data.active.removed.item.id)) ||
       data.history.some((s) => s.ended === null) ||
       new Set(sessions.map((s) => s.id)).size !== sessions.length ||
       sessions.some((s) => s.blocks.some((b) => !ids.has(b.id)))
@@ -74,6 +93,7 @@ const schema = z
       ctx.addIssue({ code: "custom", message: "Invalid sessions" });
     const broken = data.routines.some(
       (r) =>
+        Object.keys(r.targets ?? {}).some((key) => !r.items.includes(key)) ||
         new Set(r.items).size !== r.items.length ||
         r.items.some((i) => !ids.has(i)),
     );
@@ -136,7 +156,8 @@ export function starter(mode: Mode): Journal {
   if (mode === "demo") plan("Demo · Full Body", [11, 6, 1, 16, 23]);
   const journal: Journal = {
     app: "Outlift",
-    version: 6,
+    version: 7,
+    options: { ...preferences },
     ...structuredClone(defaults),
     weightStep: defaultStep,
     weights: {},
@@ -194,6 +215,13 @@ export function validate(input: unknown, mode: Mode) {
     input.version === 5
   )
     input = { ...structuredClone(defaults), ...input, version: 6 };
+  if (
+    input &&
+    typeof input === "object" &&
+    "version" in input &&
+    input.version === 6
+  )
+    input = { options: { ...preferences }, ...input, version: 7 };
   const result = schema.safeParse(input);
   if (!result.success) throw Error("Invalid or unsupported Outlift backup.");
   if (result.data.mode !== mode)
@@ -252,6 +280,14 @@ export class Store {
           .table("library")
           .update("journal", { version: 6, ...defaults });
       });
+    this.db
+      .version(7)
+      .stores({ library: "" })
+      .upgrade(async (tx) => {
+        await tx
+          .table("library")
+          .update("journal", { version: 7, options: preferences });
+      });
     this.drafts = this.db.table("drafts");
     this.library = this.db.table("library");
     this.db.on("populate", () => {
@@ -308,6 +344,7 @@ export class Store {
       if (!discard) {
         done = session.parse({
           ...current,
+          removed: undefined,
           ended: Date.now(),
           timer: resetTimer,
         });
@@ -326,6 +363,15 @@ export class Store {
       }
       await this.drafts.delete("current");
       return done;
+    });
+  }
+  async setOption(key: keyof WorkoutOptions, value: boolean) {
+    await this.db.transaction("rw", this.library, async () => {
+      const base = await this.library.get("journal");
+      if (!base) throw Error("Journal unavailable");
+      await this.library.update("journal", {
+        options: { ...base.options, [key]: value },
+      });
     });
   }
   async beforeRestore() {

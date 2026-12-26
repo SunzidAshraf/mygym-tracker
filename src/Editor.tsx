@@ -1,4 +1,6 @@
-import { newBlock } from "./session";
+import { targetText } from "./TrainingTools";
+import { loadText } from "./units";
+import { newBlock, target, type Target } from "./session";
 import { useState } from "react";
 import { ArrowLeft, ArrowUp, ArrowDown, X } from "lucide-react";
 import {
@@ -37,8 +39,26 @@ export function Editor({ base, item, store, done, addToWorkout }: Props) {
       if (i < 0) list.push(row);
       else list[i] = row;
     }
-    if ("items" in value) replace(next.routines, value);
-    else {
+    if ("items" in value) {
+      const targets = Object.fromEntries(
+        Object.entries(value.targets ?? {}).filter(([id]) =>
+          value.items.includes(id),
+        ),
+      );
+      if (Object.values(targets).some((t) => !target.safeParse(t).success)) {
+        report(
+          "Use 1–100 sets, whole positive reps and valid loads or durations with up to three decimals.",
+        );
+        return;
+      }
+      replace(next.routines, { ...value, targets });
+    } else {
+      if (
+        next.exercises.some((e) => e.id === value.id && e.kind !== value.kind)
+      ) {
+        for (const routine of next.routines)
+          if (routine.targets) delete routine.targets[value.id];
+      }
       replace(next.exercises, value);
       if (addToWorkout && next.active) {
         next.active.blocks.push(newBlock(value, base.history));
@@ -121,8 +141,20 @@ export function Editor({ base, item, store, done, addToWorkout }: Props) {
       ) : (
         <>
           <h3>Exercise order</h3>
+          <em className="targetHint">
+            Targets prefill work sets. Blank fields use the last workout. You
+            can change each set during training.
+          </em>
           {x.items.map((id, i) => {
             const ex = base.exercises.find((e) => e.id === id)!;
+            const plan = x.targets?.[id];
+            const cardio = ex.kind === "Cardio";
+            const setPlan = (next?: Target) => {
+              const targets = { ...x.targets };
+              if (next) targets[id] = next;
+              else delete targets[id];
+              change({ ...x, targets });
+            };
             function move(delta: number) {
               const items = [...("items" in x ? x.items : [])];
               items.splice(i, 1);
@@ -130,37 +162,116 @@ export function Editor({ base, item, store, done, addToWorkout }: Props) {
               if ("items" in x) change({ ...x, items });
             }
             return (
-              <article key={id}>
-                <span>
-                  {ex.name}
-                  {ex.archived ? " (archived)" : ""}
-                </span>
+              <div className="targetRow" key={id}>
+                <article>
+                  <span>
+                    {ex.name}
+                    {ex.archived ? " (archived)" : ""}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Move up"
+                    disabled={!i}
+                    onClick={() => move(-1)}
+                  >
+                    <ArrowUp />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Move down"
+                    disabled={i === x.items.length - 1}
+                    onClick={() => move(1)}
+                  >
+                    <ArrowDown />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Remove"
+                    onClick={() =>
+                      change({ ...x, items: x.items.filter((v) => v !== id) })
+                    }
+                  >
+                    <X />
+                  </button>
+                </article>
                 <button
                   type="button"
-                  aria-label="Move up"
-                  disabled={!i}
-                  onClick={() => move(-1)}
-                >
-                  <ArrowUp />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Move down"
-                  disabled={i === x.items.length - 1}
-                  onClick={() => move(1)}
-                >
-                  <ArrowDown />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Remove"
+                  className="targetButton"
+                  aria-label={"Target for " + ex.name}
+                  aria-pressed={!!plan}
                   onClick={() =>
-                    change({ ...x, items: x.items.filter((v) => v !== id) })
+                    setPlan(
+                      plan
+                        ? undefined
+                        : {
+                            kind: ex.kind,
+                            unit: base.unit,
+                            sets: cardio ? 1 : 3,
+                            first: "",
+                            second: "",
+                          },
+                    )
                   }
                 >
-                  <X />
+                  {plan ? "Clear target" : "+ Set target"}
                 </button>
-              </article>
+                {plan && (
+                  <>
+                    <div className="toolGrid">
+                      <label>
+                        Sets
+                        <input
+                          aria-label={ex.name + " sets"}
+                          inputMode="numeric"
+                          value={plan.sets || ""}
+                          onChange={(e) => {
+                            if (/^\d{0,3}$/.test(e.target.value))
+                              setPlan({
+                                ...plan,
+                                sets: Number(e.target.value),
+                              });
+                          }}
+                        />
+                      </label>
+                      {ex.kind !== "Bodyweight" && (
+                        <label>
+                          {cardio
+                            ? "Minutes"
+                            : ex.kind === "Assisted"
+                              ? "Assist " + base.unit
+                              : base.unit}
+                          <input
+                            inputMode="decimal"
+                            placeholder="Last"
+                            value={
+                              cardio ? plan.first : loadText(plan, base.unit)
+                            }
+                            onChange={(e) =>
+                              setPlan({
+                                ...plan,
+                                unit: base.unit,
+                                first: e.target.value,
+                              })
+                            }
+                          />
+                        </label>
+                      )}
+                      <label>
+                        {cardio ? "km" : "Reps"}
+                        <input
+                          inputMode={cardio ? "decimal" : "numeric"}
+                          placeholder="Last"
+                          value={plan.second}
+                          onChange={(e) =>
+                            setPlan({ ...plan, second: e.target.value })
+                          }
+                        />
+                      </label>
+                    </div>
+                    <em>{targetText(plan, base.unit)}</em>
+                  </>
+                )}
+              </div>
             );
           })}
           <select

@@ -1,4 +1,11 @@
-# Outlift
+# Outlift 2.0
+
+## Workout tools
+
+- **Workout → Plate calculator** works before and during a session. Enter the total including the bar, change the bar weight if needed and toggle available plate sizes. The result is for each side and assumes enough pairs. It never rounds to another load.
+- **Workout options** and **Settings** control automatic rest, optional sound, vibration and keeping the workout screen awake. The screen lock is released when you leave the logger. Device and browser support varies. The countdown stays accurate after locking, but alerts require a visible app.
+- **Library → Routines → Set target** lets you plan the set count and optional weight and reps per exercise. Cardio uses minutes and distance. Values can be changed while logging. A target never marks a set complete.
+- **Undo** restores the most recently removed set or exercise in an active workout, including after a reload. Finishing, discarding or making a new removal clears the previous undo.
 
 A personal Android-friendly gym journal for training with one hand and unreliable reception. Plan sessions and log workouts offline. Adjust individual dates and review your working sets over time.
 
@@ -42,7 +49,7 @@ Progress shows time and distance plus an activity filter for duration trends. A 
 - Filter history by local date, edit a session, compare with the immediately preceding session or delete with confirmation.
 
 - Start today's scheduled routine in one tap on Home. Use Workout to start an empty session or choose another routine. Tap a check to repeat a previous set. Tap the set number for warm-ups, drops, removal or weight adjustments. Settings lets you choose the increment from 0.25 to 10 in kilograms or pounds. The default is 2.5 kg. The progress bar counts completed work and drop sets, excluding warm-ups. The exercise menu supports reordering and superset links.
-- Weighted, assisted, bodyweight and cardio entries. Tap the timer icon to choose a preset or enter 1–3,600 seconds. The timer starts manually and remembers the last duration. Paused and running states survive a reload.
+- Weighted, assisted, bodyweight and cardio entries. Tap the timer icon to choose a preset or enter 1–3,600 seconds. The timer starts automatically when you check a set unless disabled. It also has manual controls and remembers the last duration. Paused and running states survive a reload.
 - Active session recovery, a finish receipt with duration and individual sets, full JSON backups and a CSV of finished sessions with completion flags.
 
 - Four editable starter routines and 27 exercises. Search, create, edit, reorder routine entries, archive and restore.
@@ -71,7 +78,7 @@ Open the printed localhost address. In another terminal run `npm run e2e` with C
 
 ## Architecture and decisions
 
-React renders the selected mode and library. Editor.tsx keeps a library draft until Save. The Store in src/data.ts is the only IndexedDB interface. Dexie schema v6 keeps the active workout separate from the library and finished sessions. A transaction checks the revision before writing. Zod validates imports and saved data, including backups from versions 1 through 5. A temporary localStorage copy covers the interval before IndexedDB confirms a workout edit.
+React renders the selected mode and library. Editor.tsx keeps a library draft until Save. The Store in src/data.ts is the only IndexedDB interface. Dexie schema v7 keeps the active workout separate from the library and finished sessions. A transaction checks the revision before writing. Zod validates imports and saved data, including backups from versions 1 through 6. A temporary localStorage copy covers the interval before IndexedDB confirms a workout edit.
 
 Vite builds relative asset URLs for a repository subpath. Workbox caches the app files. The browser stores journal data separately in IndexedDB. Future database changes need additive, tested migrations and backward-compatible backup readers.
 

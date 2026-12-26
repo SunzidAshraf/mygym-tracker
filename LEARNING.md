@@ -62,6 +62,10 @@ Outlift keeps the original browser database names so the rename preserves journa
 
 The theme uses CSS variables for surfaces, text, borders and accents. System mode listens to the browser's color scheme so it can change while the app is open. The device keeps a separate appearance database. Images are decoded locally and reduced to a maximum of 1,920 pixels on the longest side before storage. Keeping photos out of journal backups means device transfers require choosing a wallpaper again.
 
+Version 7 adds workout options. Routine targets are keyed by exercise ID so they survive reordering. Starting a session copies the target into the block and creates unchecked rows. The logger saves a deleted item with its original index in the same draft transaction. Reinstating it preserves edits to other rows.
+
+The plate calculator divides the remaining weight equally between two sides. It uses quarters as integer units to represent 1.25 kg exactly. For each subtotal it keeps the shortest plate combination. This handles cases where picking the biggest plate first would fail, such as making 30 kg with only 25 and 15 kg plates available.
+
 Version 6 stores the weight unit, rest duration and local nutrition log. Old sets default to kilograms. A new set retains the unit used to enter its load. Changing settings converts the display and CSV without rewriting history. One pound equals 0.45359237 kg. Three input decimals plus eight conversion decimals explain the integer scale in calculations.ts. See units.test.ts for the 100 lb × 10 regression case.
 
 Version 5 adds the weight increment. A migration fills in 2.5 kg for existing journals and older backups, leaving every recorded set alone. The upgrade test creates a version 4 database with an active session, then opens it with the current Store and checks the entire journal.

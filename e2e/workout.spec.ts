@@ -22,7 +22,7 @@ test("offline immediate close, finish, prefill and CSV", async ({
   await page.getByLabel("kg 1").fill("40");
   await page.getByLabel("Reps 1").fill("12");
   await button(page, "Complete set 1").click();
-  await expect(button(page, "Start")).toBeVisible();
+  await expect(button(page, "Pause")).toBeVisible();
   await page.getByLabel("Bench Press notes").fill("Elbows");
   await page.close();
   const p = await context.newPage();
@@ -32,7 +32,7 @@ test("offline immediate close, finish, prefill and CSV", async ({
     "aria-pressed",
     "true",
   );
-  await p.screenshot({ path: "docs/workout.png", fullPage: true });
+  await p.screenshot({ path: "docs/workout.png" });
   await button(p, "Add set").click();
   await button(p, "Set 2 options").click();
   await button(p, "Increase by 2.5 kg").click();
