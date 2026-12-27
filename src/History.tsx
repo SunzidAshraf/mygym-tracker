@@ -73,7 +73,9 @@ export function History({ data, store, back, guard, resume }: Props) {
           current.name +
           " from " +
           date(current) +
-          " to the recycle bin? You can restore it from History.",
+          (visible(data, "bin")
+            ? " to the recycle bin? You can restore it from History."
+            : " to the recycle bin? Turn on Recycle bin in Settings to restore it."),
       )
     )
       return;
@@ -233,24 +235,25 @@ export function History({ data, store, back, guard, resume }: Props) {
                 Deleted sessions stay here and in JSON backups until permanently
                 deleted. They do not count toward records.
               </p>
-              {data.trash.map((s) => (
-                <article key={s.id}>
-                  <span>
-                    {s.name}
-                    <em>{date(s)}</em>
-                  </span>
-                  <button disabled={busy} onClick={() => recover(s)}>
-                    Restore
-                  </button>
-                  <button
-                    disabled={busy}
-                    aria-label={"Permanently delete " + s.name}
-                    onClick={() => recover(s, true)}
-                  >
-                    <Trash2 />
-                  </button>
-                </article>
-              ))}
+              {bin &&
+                data.trash.map((s) => (
+                  <article key={s.id}>
+                    <span>
+                      {s.name}
+                      <em>{date(s)}</em>
+                    </span>
+                    <button disabled={busy} onClick={() => recover(s)}>
+                      Restore
+                    </button>
+                    <button
+                      disabled={busy}
+                      aria-label={"Permanently delete " + s.name}
+                      onClick={() => recover(s, true)}
+                    >
+                      <Trash2 />
+                    </button>
+                  </article>
+                ))}
             </details>
           )}
           <div className="cards">

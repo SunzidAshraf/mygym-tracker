@@ -1,3 +1,6 @@
+import { Grip } from "./Drag";
+import { ArrowUp, ArrowDown } from "lucide-react";
+import { homeOrder, journalOrder } from "./extras";
 import { useState, useEffect } from "react";
 import {
   ArrowLeft,
@@ -40,7 +43,9 @@ export function JournalWidgets({
   data: Journal;
   go: (page: JournalPage) => void;
 }) {
-  const items = journalKeys.filter((key) => visible(data, key));
+  const items = (data.journalOrder ?? journalKeys).filter((key) =>
+    visible(data, key),
+  );
   if (!items.length) return null;
   function summary(key: JournalPage) {
     if (key === "blood") {
@@ -96,13 +101,91 @@ export function JournalWidgets({
 
 const groups = [
   ["Home widgets", journalKeys],
-  ["Home overview", ["week", "stats", "recent", "records"]],
+  ["Home overview", ["week", "stats", "recent", "records", "arrange"]],
+  ["Progress tools", ["heatmap", "analytics", "reports"]],
   ["Workout", ["tools", "focus", "notes", "replace", "drag"]],
   ["Exercises", ["favorites", "search", "exerciseRest"]],
   ["History", ["bin", "repeat", "templates"]],
   ["Navigation shortcuts", ["schedule", "history", "progress", "nutrition"]],
 ] as const;
 
+function Layout({ data, store }: Props) {
+  const [busy, set] = useState(false),
+    [error, report] = useState("");
+  async function save(patch: Partial<Journal>) {
+    set(true);
+    report("");
+    try {
+      await store.save(data, { ...data, ...patch });
+    } catch (e) {
+      report(String(e));
+    } finally {
+      set(false);
+    }
+  }
+  function list<T extends (typeof homeOrder)[number] | JournalPage>(
+    items: readonly T[],
+    submit: (a: T[]) => void,
+  ) {
+    return (
+      <div data-sort-list>
+        {items.map((key, i) => {
+          const name =
+            key === "journals" ? "My journals" : labels[key as Feature];
+          const move = (to: number) => {
+            if (to === i || busy) return;
+            const next = [...items];
+            next.splice(i, 1);
+            next.splice(to, 0, key);
+            submit(next);
+          };
+          return (
+            <div className="orderItem" key={key} data-sort-index={i}>
+              <Grip name={name} move={move} />
+              <span>{name}</span>
+              <button
+                disabled={!i || busy}
+                aria-label={"Move " + name + " up"}
+                onClick={() => move(i - 1)}
+              >
+                <ArrowUp />
+              </button>
+              <button
+                disabled={i === items.length - 1 || busy}
+                aria-label={"Move " + name + " down"}
+                onClick={() => move(i + 1)}
+              >
+                <ArrowDown />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+  return (
+    <details className="panel extra">
+      <summary>Arrange Home</summary>
+      <p>
+        Drag a handle or tap the arrows. Today stays first. Hidden cards keep
+        their positions.
+      </p>
+      <h3>Dashboard</h3>
+      {list(data.layout ?? homeOrder, (layout) => save({ layout }))}
+      <h3>My journals</h3>
+      {list(data.journalOrder ?? journalOrder, (journalOrder) =>
+        save({ journalOrder }),
+      )}
+      <button
+        disabled={busy}
+        onClick={() => save({ layout: undefined, journalOrder: undefined })}
+      >
+        Reset order
+      </button>
+      {error && <p role="alert">{error}</p>}
+    </details>
+  );
+}
 export function FeatureSettings({
   data,
   store,
@@ -137,6 +220,7 @@ export function FeatureSettings({
         </div>
       </header>
       {error && <p role="alert">{error}</p>}
+      {visible(data, "arrange") && <Layout data={data} store={store} />}
       {groups.map(([heading, keys]) => (
         <section key={heading}>
           <h3>{heading}</h3>

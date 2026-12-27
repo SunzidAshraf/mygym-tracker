@@ -596,7 +596,7 @@ function Preferences({
           <ArrowLeft />
         </button>
         <div>
-          <small>OUTLIFT 2.4</small>
+          <small>OUTLIFT 3.0</small>
           <h2>Settings</h2>
         </div>
       </header>
@@ -766,3 +766,4 @@ import "./theme.css";
 import "./training.css";
 import "./responsive.css";
 import "./extras.css";
+import "./release.css";

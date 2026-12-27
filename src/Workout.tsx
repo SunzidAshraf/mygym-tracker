@@ -14,6 +14,7 @@ import {
   Trash2,
   ChevronDown,
   MoreHorizontal,
+  ArrowLeftRight,
   X,
   Pause,
   Play,
@@ -826,6 +827,7 @@ function Logger({
                 >
                   {visible(data, "replace") && available.length > 0 && (
                     <button onClick={() => replace(b.id)}>
+                      <ArrowLeftRight />
                       Replace exercise
                     </button>
                   )}
@@ -1048,7 +1050,9 @@ function Logger({
               edit(undoRemoval);
             }}
           >
-            Undo remove{" "}
+            {s.removed.type === "exercise" && s.removed.replacement
+              ? "Undo replacement · "
+              : "Undo remove "}
             {s.removed.type === "set"
               ? "set " + (s.removed.index + 1)
               : s.removed.item.name}

@@ -1,4 +1,20 @@
-# Outlift 2.4
+# Outlift 3.0
+
+## New in 3.0
+
+All 13 additions have their own switches under **Home → Customize Home** or **Settings → Show or hide sections**. Six main navigation positions remain. Hiding a control keeps the associated data. Disabling favorite ordering or custom exercise rest also stops applying that preference.
+
+| Where | What to try |
+| --- | --- |
+| History | Open a workout to repeat it with fresh unchecked rows or save the exact rows as a named routine. Repeating a sport or run opens a fresh log for review. Restore a removed session from Recycle bin or permanently remove it with confirmation. |
+| Library → Exercises | Edit equipment, mark favorites and set optional automatic rest in seconds. Clear the value for the default. Starter equipment suggestions are editable. |
+| Workout | Find exercise filters the Add exercise list by name, group or equipment. Use an exercise’s menu to replace it, with confirmation and one-level undo. Drag a handle to reorder exercises or use the existing arrows. Expand Workout notes to write a session note. |
+| Progress → Training | Explore the last 53 weeks in the activity heatmap. Exercise analytics shows session volume for weighted movements, reps for assisted or bodyweight exercises, and minutes for cardio. Choose a month for a local report. Download a PNG or use Print / Save PDF where supported. Including exercise and muscle names is optional. |
+| Show or hide sections → Arrange Home | Drag cards and journals or use arrows. Today stays first. Reset order restores the original layout. |
+
+Deleted sessions are excluded from History, totals, CSV, streaks and records. They remain in JSON backups until purged. Hiding Recycle bin does not disable recovery storage. Previously exported files and the separate before-restore copy are unaffected by purging. Recovery cannot recreate entries permanently deleted before version 3.0.
+
+Repeat keeps exercise order and superset links, without copying notes, completion or elapsed time. Templates preserve varied set values, types and units. They omit notes and superset links. Changing a routine target replaces its saved rows. Archived or retyped exercises must be restored before reuse. Automatic exercise rest depends on the auto-start option and works in Focus too.
 
 Open a journal directly from Home. Tap the sliders icon on Home or **Settings → Show or hide sections** to choose Home widgets, overview cards, workout controls and navigation shortcuts. Home and Workout stay available. Changes save locally, and hiding a widget keeps its records. Previously timed choices become permanent switches based on visibility at upgrade.
 
@@ -97,7 +113,7 @@ Open the printed localhost address. In another terminal run `npm run e2e` with C
 
 ## Architecture and decisions
 
-React renders the selected mode and library. Editor.tsx keeps a library draft until Save. The Store in src/data.ts is the only IndexedDB interface. Dexie schema v10 keeps the active workout separate from the library and finished sessions. A transaction checks the revision before writing. Zod validates imports and saved data, including backups from versions 1 through 9. A temporary localStorage copy covers the interval before IndexedDB confirms a workout edit.
+React renders the selected mode and library. Editor.tsx keeps a library draft until Save. The Store in src/data.ts handles the journal, while themeStore.ts handles local appearance. Dexie schema v11 keeps the active workout separate from the library and finished sessions. A transaction checks the revision before writing. Zod validates imports and saved data, including backups from versions 1 through 10. A temporary localStorage copy covers the interval before IndexedDB confirms a workout edit.
 
 Vite builds relative asset URLs for a repository subpath. Workbox caches the app files. The browser stores journal data separately in IndexedDB. Future database changes need additive, tested migrations and backward-compatible backup readers.
 

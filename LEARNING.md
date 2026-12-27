@@ -1,3 +1,11 @@
+# Outlift 3.0 implementation notes
+
+Schema 11 separates deleted sessions into a trash array inside the same journal snapshot. Both the v10 file reader and IndexedDB upgrade add an empty array. Session IDs must be unique across the active, finished and deleted collections. Only history participates in charts. The remaining additions use optional fields so older entries continue to load.
+
+Trace an exercise from Editor to Workout and training.updateBlock. An automatic duration override travels in the timer separately from the general preference. A replacement records its substitute ID for undo. The Grip component handles pointer capture on a small handle so the rest of the page still scrolls. Arrow controls remain available.
+
+The reports module consumes the existing activity and personalBests rules. Monthly PR counts use earlier sessions for baselines before filtering events to the selected month. Insights draws the PNG locally. A separate print-only React portal excludes the rest of the journal from the printed page. Start with reports.test.ts, reuse.test.ts, tools3.test.ts and e2e/release.spec.ts.
+
 # Learning guide
 
 ## Phase 1 · Library and data safety

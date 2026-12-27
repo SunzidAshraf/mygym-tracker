@@ -1,3 +1,4 @@
+import { Insights } from "./Insights";
 import { toKg, displayWeight, loadKg } from "./units";
 import { totals } from "./stats";
 import { useState } from "react";
@@ -316,6 +317,7 @@ export function Progress({ data, store }: Props) {
         <>
           <div className="cards charts">
             <Metrics sessions={rows.map((r) => r.session)} />
+            <Insights data={data} today={today} from={from} Plot={Plot} />
             {cardio.length > 0 && (
               <section className="panel trend">
                 <div className="heading">

@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+import { homeOrder } from "./extras";
 import { JournalWidgets } from "./Journals";
 import { visible, type JournalPage } from "./extras";
 import { Logo, DumbbellArt } from "./Brand";
@@ -221,135 +223,150 @@ export function Home({
           </button>
           {error && <p role="alert">{error}</p>}
         </section>
-        {visible(data, "week") && (
-          <div className="panel weekCard">
-            <div className="heading">
-              <h3>This week</h3>
-              <em>
-                Streak · {run} {run === 1 ? "day" : "days"}
-              </em>
-              <button aria-label="Open calendar" onClick={() => go("schedule")}>
-                <ChevronRight />
-              </button>
-            </div>
-            <div className="week">
-              {days.map((day, i) => {
-                const key = offset(week, i),
-                  state = dayState(data, key, today);
-                return (
-                  <div
-                    key={day}
-                    aria-label={
-                      day +
-                      " " +
-                      state +
-                      (outdoorDays.has(key) ? " · Activity logged" : "")
-                    }
-                    data-sport={outdoorDays.has(key) || undefined}
-                    className={state + (key === today ? " now" : "")}
+        {(data.layout ?? homeOrder).map((card) => (
+          <Fragment key={card}>
+            {card === "week" && visible(data, "week") && (
+              <div className="panel weekCard">
+                <div className="heading">
+                  <h3>This week</h3>
+                  <em>
+                    Streak · {run} {run === 1 ? "day" : "days"}
+                  </em>
+                  <button
+                    aria-label="Open calendar"
+                    onClick={() => go("schedule")}
                   >
-                    <em>{day.slice(0, 3)}</em>
-                    <span>
-                      {state === "Completed" ? (
-                        <Check size={16} />
-                      ) : (
-                        Number(key.slice(-2))
-                      )}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-        {visible(data, "stats") && (
-          <div className="stats">
-            <section className="panel">
-              <small>TOTAL WORKOUTS</small>
-              <h2>{rows.length}</h2>
-            </section>
-            <section className="panel">
-              <small>
-                GYM DAYS ·{" "}
-                {dateOf(today)
-                  .toLocaleDateString("en", { month: "short" })
-                  .toUpperCase()}
-              </small>
-              <h2>{month.size}</h2>
-            </section>
-          </div>
-        )}
-        {visible(data, "recent") && (
-          <>
-            <button className="row lastWorkout" onClick={() => go("history")}>
-              <b>
-                <History />
-              </b>
-              <span>
-                {last ? last.session.name : "Workout history"}
-                <em>
-                  {last
-                    ? (last.session.outdoor
-                        ? "Last activity · "
-                        : "Last workout · ") +
-                      dateOf(last.day).toLocaleDateString()
-                    : "Finished sessions appear here"}
-                </em>
-              </span>
-              <ChevronRight />
-            </button>
-            <section className="panel recentWorkouts">
-              <div className="heading">
-                <h3>
-                  <History size={18} /> Recent sessions
-                </h3>
-                <button aria-label="Open history" onClick={() => go("history")}>
+                    <ChevronRight />
+                  </button>
+                </div>
+                <div className="week">
+                  {days.map((day, i) => {
+                    const key = offset(week, i),
+                      state = dayState(data, key, today);
+                    return (
+                      <div
+                        key={day}
+                        aria-label={
+                          day +
+                          " " +
+                          state +
+                          (outdoorDays.has(key) ? " · Activity logged" : "")
+                        }
+                        data-sport={outdoorDays.has(key) || undefined}
+                        className={state + (key === today ? " now" : "")}
+                      >
+                        <em>{day.slice(0, 3)}</em>
+                        <span>
+                          {state === "Completed" ? (
+                            <Check size={16} />
+                          ) : (
+                            Number(key.slice(-2))
+                          )}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            {card === "stats" && visible(data, "stats") && (
+              <div className="stats">
+                <section className="panel">
+                  <small>TOTAL WORKOUTS</small>
+                  <h2>{rows.length}</h2>
+                </section>
+                <section className="panel">
+                  <small>
+                    GYM DAYS ·{" "}
+                    {dateOf(today)
+                      .toLocaleDateString("en", { month: "short" })
+                      .toUpperCase()}
+                  </small>
+                  <h2>{month.size}</h2>
+                </section>
+              </div>
+            )}
+            {card === "recent" && visible(data, "recent") && (
+              <>
+                <button
+                  className="row lastWorkout"
+                  onClick={() => go("history")}
+                >
+                  <b>
+                    <History />
+                  </b>
+                  <span>
+                    {last ? last.session.name : "Workout history"}
+                    <em>
+                      {last
+                        ? (last.session.outdoor
+                            ? "Last activity · "
+                            : "Last workout · ") +
+                          dateOf(last.day).toLocaleDateString()
+                        : "Finished sessions appear here"}
+                    </em>
+                  </span>
                   <ChevronRight />
                 </button>
-              </div>
-              {!rows.length && <p>Finished sessions appear here.</p>}
-              {rows
-                .slice(-3)
-                .reverse()
-                .map(({ day, session }) => (
-                  <div className="record" key={session.id}>
-                    <div>
-                      {session.name}
-                      <em>
-                        {session.outdoor ? "Activity" : "Workout"} ·{" "}
-                        {Math.round(workoutMs(session, session.ended!) / 60000)}{" "}
-                        min
-                      </em>
-                    </div>
-                    <time dateTime={day}>
-                      {dateOf(day).toLocaleDateString("en", {
-                        day: "numeric",
-                        month: "short",
-                        year: "2-digit",
-                      })}
-                    </time>
+                <section className="panel recentWorkouts">
+                  <div className="heading">
+                    <h3>
+                      <History size={18} /> Recent sessions
+                    </h3>
+                    <button
+                      aria-label="Open history"
+                      onClick={() => go("history")}
+                    >
+                      <ChevronRight />
+                    </button>
                   </div>
-                ))}
-            </section>
-          </>
-        )}
-        {visible(data, "records") && (
-          <div className="panel latest">
-            <h3>
-              <Trophy size={18} /> Latest PRs
-            </h3>
-            {latest.length ? (
-              <Timeline events={latest} />
-            ) : (
-              <p>
-                {rows.length
-                  ? "First results set your baselines. Improvements appear here."
-                  : "Your first workout will set a baseline."}
-              </p>
+                  {!rows.length && <p>Finished sessions appear here.</p>}
+                  {rows
+                    .slice(-3)
+                    .reverse()
+                    .map(({ day, session }) => (
+                      <div className="record" key={session.id}>
+                        <div>
+                          {session.name}
+                          <em>
+                            {session.outdoor ? "Activity" : "Workout"} ·{" "}
+                            {Math.round(
+                              workoutMs(session, session.ended!) / 60000,
+                            )}{" "}
+                            min
+                          </em>
+                        </div>
+                        <time dateTime={day}>
+                          {dateOf(day).toLocaleDateString("en", {
+                            day: "numeric",
+                            month: "short",
+                            year: "2-digit",
+                          })}
+                        </time>
+                      </div>
+                    ))}
+                </section>
+              </>
             )}
-          </div>
-        )}
-        <JournalWidgets data={data} go={go} />
+            {card === "records" && visible(data, "records") && (
+              <div className="panel latest">
+                <h3>
+                  <Trophy size={18} /> Latest PRs
+                </h3>
+                {latest.length ? (
+                  <Timeline events={latest} />
+                ) : (
+                  <p>
+                    {rows.length
+                      ? "First results set your baselines. Improvements appear here."
+                      : "Your first workout will set a baseline."}
+                  </p>
+                )}
+              </div>
+            )}
+            {card === "journals" && <JournalWidgets data={data} go={go} />}
+          </Fragment>
+        ))}
       </div>
     </>
   );

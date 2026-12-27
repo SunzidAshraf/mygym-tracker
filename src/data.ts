@@ -1,4 +1,10 @@
-import { features, permanentChoices, type Feature } from "./extras";
+import {
+  homeOrder,
+  journalOrder,
+  features,
+  permanentChoices,
+  type Feature,
+} from "./extras";
 import Dexie, { type Table } from "dexie";
 import { z } from "zod";
 import {
@@ -57,6 +63,16 @@ const schema = z
       .transform(() => "Outlift" as const),
     version: z.literal(11),
     trash: z.array(session),
+    layout: z
+      .array(z.enum(homeOrder))
+      .length(homeOrder.length)
+      .refine((a) => new Set(a).size === a.length)
+      .optional(),
+    journalOrder: z
+      .array(z.enum(journalOrder))
+      .length(journalOrder.length)
+      .refine((a) => new Set(a).size === a.length)
+      .optional(),
     donations: z
       .array(z.iso.date())
       .refine((d) => new Set(d).size === d.length),

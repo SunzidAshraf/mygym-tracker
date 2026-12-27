@@ -1,0 +1,290 @@
+.panel.extra,
+.extra {
+  margin: 14px 0;
+}
+.extra summary {
+  padding: 12px 2px;
+  cursor: pointer;
+  font-weight: 650;
+  min-height: 46px;
+}
+.extra summary::marker {
+  color: var(--accent);
+}
+.extra[open] > summary {
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.extra article,
+.swap,
+.orderItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.extra article > span,
+.orderItem > span,
+.swap select {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.orderItem {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+}
+.orderItem button,
+.extra article button,
+.swap button,
+button.grip {
+  width: auto;
+  min-width: 42px;
+  min-height: 44px;
+  padding: 8px;
+  margin: 0;
+}
+button.grip {
+  touch-action: none;
+  user-select: none;
+  color: var(--muted);
+  cursor: grab;
+  background: transparent;
+  border: 0;
+}
+.dropHere {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+  border-radius: 12px;
+}
+.sessionNotes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.extra textarea,
+.extra input {
+  width: 100%;
+}
+.logger .block article > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.searchExercises summary {
+  color: var(--accent);
+}
+.extra > h3 {
+  margin: 16px 0 6px;
+}
+.extra > p {
+  color: var(--muted);
+  font-size: 14px;
+}
+.orderItem button:disabled {
+  opacity: 0.35;
+}
+.targetRow article:has(.grip) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.targetRow article:has(.grip) span {
+  min-width: 55px;
+  flex: 1;
+}
+.targetRow article:has(.grip) button {
+  width: 40px;
+  min-width: 36px;
+  padding: 6px;
+}
+.insights.panel {
+  padding: 4px 16px;
+  min-width: 0;
+  align-self: start;
+}
+.insights > div + div {
+  border-top: 1px solid var(--border);
+}
+.insightLink {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  font-size: 16px;
+  text-align: left;
+  background: none;
+  border: none;
+  margin: 0;
+  min-height: 56px;
+  padding: 8px 0;
+  justify-content: flex-start;
+}
+.insightLink svg:first-child {
+  color: var(--accent);
+  width: 21px;
+}
+.insightLink svg:last-child {
+  margin-left: auto;
+  width: 18px;
+}
+.insightLink[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.insightBody {
+  padding: 10px 0 18px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.insightBody h3 {
+  font-size: 17px;
+  margin-bottom: 12px;
+}
+.insightBody select,
+.insightBody input {
+  max-width: 100%;
+  min-width: 0;
+}
+.insightBody p {
+  font-size: 15px;
+  line-height: 1.45;
+}
+.heatScroll {
+  overflow-x: auto;
+  padding-bottom: 10px;
+  margin: 12px 0;
+  overscroll-behavior-x: contain;
+}
+.heatMonths,
+.heatGrid {
+  display: grid;
+  grid-template-columns: repeat(53, 19px);
+  gap: 3px;
+  width: max-content;
+}
+.heatMonths span {
+  white-space: nowrap;
+  overflow: visible;
+  font-size: 12px;
+}
+.insightBody label.includeNames {
+  display: flex;
+  align-items: center;
+  flex-direction: row;
+  gap: 10px;
+}
+.insightBody label.includeNames input {
+  width: 20px;
+  flex: none;
+  margin: 0;
+}
+.insightLink[aria-expanded="true"] {
+  color: var(--accent);
+}
+.insights button,
+.extra summary,
+button.grip {
+  -webkit-tap-highlight-color: transparent;
+}
+.heatMonths {
+  height: 21px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.heatGrid {
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, 19px);
+}
+.heatGrid button {
+  min-width: 0;
+  min-height: 0;
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: var(--track);
+  border-radius: 4px;
+}
+.heatGrid [data-level="1"] {
+  background: color-mix(in srgb, var(--accent) 43%, var(--track));
+}
+.heatGrid [data-level="2"] {
+  background: color-mix(in srgb, var(--accent) 70%, var(--track));
+}
+.heatGrid [data-level="3"] {
+  background: var(--accent);
+}
+.heatGrid [aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+.reportCard {
+  background: var(--soft);
+  padding: 18px;
+  border-radius: 18px;
+  margin: 16px 0;
+  overflow-wrap: anywhere;
+}
+.reportCard h2 {
+  margin: 10px 0;
+  font-size: 24px;
+}
+.reportCard strong {
+  font-size: 23px;
+  color: var(--accent);
+}
+.reportCard dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  margin-bottom: 0;
+}
+.reportCard dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+.reportCard dd {
+  font-weight: 650;
+  font-size: 17px;
+  margin: 4px 0;
+}
+.includeNames {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.includeNames input {
+  width: 20px;
+  height: 20px;
+}
+.onlyReport {
+  display: none;
+}
+@media print {
+  body:has(.onlyReport) > :not(.onlyReport) {
+    display: none !important;
+  }
+  body:has(.onlyReport),
+  html:has(.onlyReport) {
+    background: white !important;
+    color: black;
+    min-height: 0;
+  }
+  .onlyReport {
+    display: block;
+    --muted: #444;
+    --accent: #174936;
+    --text: black;
+    --soft: white;
+    color: black;
+  }
+  .onlyReport .reportCard {
+    padding: 32px;
+    border: 1px solid #bbb;
+  }
+  .onlyReport .reportCard dl {
+    gap: 32px;
+  }
+  .onlyReport .reportCard dd {
+    font-size: 22px;
+  }
+}

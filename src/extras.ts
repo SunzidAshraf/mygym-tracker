@@ -1,7 +1,19 @@
 import type { Journal } from "./data";
 import { dateOf, localDate } from "./calendar";
 
+export const homeOrder = [
+  "week",
+  "stats",
+  "recent",
+  "records",
+  "journals",
+] as const;
+export const journalOrder = ["runs", "sports", "blood"] as const;
 export const features = [
+  "arrange",
+  "heatmap",
+  "analytics",
+  "reports",
   "favorites",
   "search",
   "replace",
@@ -28,6 +40,10 @@ export const features = [
 export type Feature = (typeof features)[number];
 export type JournalPage = "runs" | "sports" | "blood";
 export const labels: Record<Feature, string> = {
+  arrange: "Arrange Home",
+  heatmap: "Activity heatmap",
+  analytics: "Exercise analytics",
+  reports: "Monthly reports",
   favorites: "Favorite exercises",
   search: "Exercise search",
   replace: "Exercise replacement",
