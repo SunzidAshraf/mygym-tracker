@@ -151,7 +151,7 @@ export function Editor({ base, item, store, done, addToWorkout }: Props) {
             const cardio = ex.kind === "Cardio";
             const setPlan = (next?: Target) => {
               const targets = { ...x.targets };
-              if (next) targets[id] = next;
+              if (next) targets[id] = { ...next, pattern: undefined };
               else delete targets[id];
               change({ ...x, targets });
             };
@@ -166,6 +166,9 @@ export function Editor({ base, item, store, done, addToWorkout }: Props) {
                 <article>
                   <span>
                     {ex.name}
+                    {plan?.pattern && (
+                      <em>Saved rows · changing targets replaces them</em>
+                    )}
                     {ex.archived ? " (archived)" : ""}
                   </span>
                   <button

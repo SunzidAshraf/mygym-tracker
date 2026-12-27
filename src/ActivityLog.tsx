@@ -13,17 +13,19 @@ export function ActivityLog({
   store,
   close,
   original,
+  repeat,
   initial,
   running,
 }: {
   data: Journal;
   store: Store;
   original?: Session;
+  repeat?: Session;
   initial?: string;
   running?: boolean;
   close: (saved?: string) => void;
 }) {
-  const block = original?.blocks[0];
+  const block = (original ?? repeat)?.blocks[0];
   const set = block?.sets[0];
   const [name, pick] = useState(
     block?.name ?? initial ?? (running === false ? "Football" : "Running"),
@@ -41,7 +43,7 @@ export function ActivityLog({
           ? "21.098"
           : ""),
   );
-  const [notes, write] = useState(block?.notes ?? "");
+  const [notes, write] = useState(original?.blocks[0]?.notes ?? "");
   const [busy, lock] = useState(false);
   const [error, report] = useState("");
   const choices = [

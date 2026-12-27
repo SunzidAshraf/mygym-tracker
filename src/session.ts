@@ -14,6 +14,10 @@ const entry = z.strictObject({
 export type Entry = z.infer<typeof entry>;
 export const target = z
   .strictObject({
+    pattern: z
+      .array(entry.pick({ first: true, second: true, type: true, unit: true }))
+      .min(1)
+      .optional(),
     sets: z.int().min(1).max(100),
     first: z.string().regex(/^(?:\d{1,6}(?:[.,]\d{1,3})?)?$/),
     second: z.string().regex(/^(?:\d{1,6}(?:[.,]\d{1,3})?)?$/),
@@ -73,6 +77,7 @@ export const session = z
     id: z.uuid(),
     revision: z.uuid(),
     name: z.string().min(1).max(80),
+    notes: z.string().max(3000).optional(),
     outdoor: z.literal(true).optional(),
     started: timestamp,
     ended: timestamp.nullable(),
@@ -181,7 +186,9 @@ export function lastSets(
   }
   return previous;
 }
-export function newSet(last?: Entry): Entry {
+export function newSet(
+  last?: Pick<Entry, "first" | "second" | "type" | "unit">,
+): Entry {
   return {
     ...(last?.unit ? { unit: last.unit } : {}),
     first: last?.first ?? "",
@@ -213,15 +220,17 @@ export function start(j: Journal, r?: Routine): Session {
     if (plan && plan.kind === e.kind) {
       block.target = { ...plan };
       const work = block.sets.filter((x) => x.type === "Work");
-      block.sets = Array.from({ length: plan.sets }, (_, i) => {
-        const row = newSet(work[i] ?? work.at(-1));
-        if (plan.first) {
-          row.first = plan.first;
-          if (e.kind !== "Cardio") row.unit = plan.unit;
-        }
-        if (plan.second) row.second = plan.second;
-        return row;
-      });
+      block.sets =
+        plan.pattern?.map(newSet) ??
+        Array.from({ length: plan.sets }, (_, i) => {
+          const row = newSet(work[i] ?? work.at(-1));
+          if (plan.first) {
+            row.first = plan.first;
+            if (e.kind !== "Cardio") row.unit = plan.unit;
+          }
+          if (plan.second) row.second = plan.second;
+          return row;
+        });
     }
     blocks.push(block);
   }
@@ -237,6 +246,55 @@ export function start(j: Journal, r?: Routine): Session {
       seconds: j.restSeconds,
     },
     blocks,
+  };
+}
+// Repeating and templating share the same exercise and set snapshot.
+export function repeatWorkout(j: Journal, original: Session): Session {
+  const fresh = start(j);
+  fresh.name = original.name;
+  fresh.blocks = original.blocks.map((b) => {
+    const ex = j.exercises.find(
+      (e) => e.id === b.id && e.kind === b.kind && !e.archived,
+    );
+    if (!ex)
+      throw Error(
+        "Restore " + b.name + " and its original type in Library first.",
+      );
+    return {
+      ...newBlock(ex, []),
+      linked: b.linked,
+      sets: b.sets.length ? b.sets.map(newSet) : [newSet()],
+    };
+  });
+  return fresh;
+}
+export function makeTemplate(
+  j: Journal,
+  original: Session,
+  name: string,
+): Routine {
+  const { blocks } = repeatWorkout(j, original);
+  if (!blocks.length || !name.trim())
+    throw Error("Choose a name and a workout with exercises.");
+  const targets: Record<string, Target> = {};
+  for (const b of blocks) {
+    if (b.sets.length > 100)
+      throw Error("Routines support up to 100 sets per exercise.");
+    targets[b.id] = {
+      kind: b.kind,
+      sets: b.sets.length,
+      first: "",
+      second: "",
+      unit: j.unit,
+      pattern: b.sets.map(({ completed, id, ...fields }) => fields),
+    };
+  }
+  return {
+    id: crypto.randomUUID(),
+    name: name.trim(),
+    items: blocks.map((b) => b.id),
+    targets,
+    archived: false,
   };
 }
 export function describe(b: Block, x: Entry, unit: Unit = "kg") {

@@ -900,6 +900,19 @@ function Logger({
         </select>
       }
 
+      {visible(data, "notes") && (
+        <details className="panel extra">
+          <summary>Workout notes</summary>
+          <textarea
+            aria-label="Workout notes"
+            rows={3}
+            placeholder="How did the session go?"
+            maxLength={3000}
+            value={s.notes ?? ""}
+            onChange={(e) => edit((d) => (d.notes = e.target.value))}
+          />
+        </details>
+      )}
       <p>
         Enter {data.unit} per dumbbell. Use assisted {data.unit} for assisted
         exercises. Tap a set number for warm-ups and drops.

@@ -11,7 +11,7 @@ test("widget switches update Home, workout tools and navigation across reloads",
   await page.goto("/");
   await click("Open my journal");
   await click("Customize Home");
-  await expect(switches).toHaveCount(14);
+  await expect(switches).toHaveCount(17);
   await expect(page.locator(".featureSettings select")).toHaveCount(0);
   const toggle = (name: string) =>
     page.getByRole("switch", { name, exact: true }).click();

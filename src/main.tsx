@@ -330,6 +330,7 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
           />
         ) : screen === "history" ? (
           <History
+            resume={() => go("workout")}
             data={data}
             store={store}
             back={() => go("home")}

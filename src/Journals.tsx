@@ -97,8 +97,8 @@ export function JournalWidgets({
 const groups = [
   ["Home widgets", journalKeys],
   ["Home overview", ["week", "stats", "recent", "records"]],
-  ["Workout", ["tools", "focus"]],
-  ["History", ["bin"]],
+  ["Workout", ["tools", "focus", "notes"]],
+  ["History", ["bin", "repeat", "templates"]],
   ["Navigation shortcuts", ["schedule", "history", "progress", "nutrition"]],
 ] as const;
 

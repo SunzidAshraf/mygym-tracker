@@ -5,6 +5,8 @@ import type { Journal, Store } from "./data";
 import { localDate } from "./calendar";
 import { loadText } from "./units";
 import {
+  repeatWorkout,
+  makeTemplate,
   workoutMs,
   timeLabel,
   describe,
@@ -19,6 +21,7 @@ type Props = {
   data: Journal;
   store: Store;
   back: () => void;
+  resume: () => void;
   guard: (value: boolean) => void;
 };
 const date = (s: Session) =>
@@ -26,16 +29,18 @@ const date = (s: Session) =>
     dateStyle: "medium",
     timeStyle: "short",
   });
-export function History({ data, store, back, guard }: Props) {
+export function History({ data, store, back, guard, resume }: Props) {
   const [bin, setBin] = useState(false);
+  const [copy, repeat] = useState<Session>();
+  const [notice, tell] = useState("");
   const [filter, search] = useState("");
   const [selected, select] = useState("");
   const [compare, toggle] = useState(false);
   const [draft, edit] = useState<{ base: Journal; s: Session }>();
   useEffect(() => {
-    guard(Boolean(draft));
+    guard(Boolean(draft || copy));
     return () => guard(false);
-  }, [!!draft, guard]);
+  }, [!!draft, !!copy, guard]);
   const [error, report] = useState("");
   const [busy, lock] = useState(false);
   const list = [...data.history].sort((a, b) => b.started - a.started);
@@ -136,6 +141,49 @@ export function History({ data, store, back, guard }: Props) {
       lock(false);
     }
   }
+  async function reuse(template = false) {
+    if (current.outdoor) {
+      repeat(current);
+      return;
+    }
+    report("");
+    tell("");
+    lock(true);
+    try {
+      if (template) {
+        const name = prompt(
+          "Routine name · includes exercises and set rows, without session notes or superset links",
+          current.name,
+        );
+        if (name === null) return;
+        const routine = makeTemplate(data, current, name);
+        await store.save(data, {
+          ...data,
+          routines: [...data.routines, routine],
+        });
+        tell("Saved " + routine.name + " to Library.");
+      } else {
+        await store.beginWorkout(repeatWorkout(data, current));
+        resume();
+      }
+    } catch (e) {
+      report(String(e));
+    } finally {
+      lock(false);
+    }
+  }
+  if (copy)
+    return (
+      <ActivityLog
+        repeat={copy}
+        data={data}
+        store={store}
+        close={(saved) => {
+          repeat(undefined);
+          if (saved) select("");
+        }}
+      />
+    );
   if (draft?.s.outdoor)
     return (
       <ActivityLog
@@ -207,7 +255,14 @@ export function History({ data, store, back, guard }: Props) {
           )}
           <div className="cards">
             {rows.map((s) => (
-              <button className="row" key={s.id} onClick={() => select(s.id)}>
+              <button
+                className="row"
+                key={s.id}
+                onClick={() => {
+                  select(s.id);
+                  tell("");
+                }}
+              >
                 <span>
                   {s.name}
                   <em>
@@ -227,6 +282,16 @@ export function History({ data, store, back, guard }: Props) {
           </small>
           {draft ? (
             <>
+              {visible(data, "notes") && (
+                <label>
+                  Workout notes
+                  <textarea
+                    maxLength={3000}
+                    value={current.notes ?? ""}
+                    onChange={(e) => change((s) => (s.notes = e.target.value))}
+                  />
+                </label>
+              )}
               <label>
                 Workout name
                 <input
@@ -258,6 +323,27 @@ export function History({ data, store, back, guard }: Props) {
           ) : (
             <>
               <h2>{current.name}</h2>
+              {visible(data, "notes") && current.notes && (
+                <p className="sessionNotes">{current.notes}</p>
+              )}
+              {visible(data, "repeat") && (
+                <button
+                  disabled={!current.outdoor && !!data.active}
+                  onClick={() => reuse()}
+                >
+                  {current.outdoor
+                    ? "Repeat activity"
+                    : data.active
+                      ? "Finish active workout to repeat"
+                      : "Repeat workout"}
+                </button>
+              )}
+              {visible(data, "templates") &&
+                !current.outdoor &&
+                current.blocks.length > 0 && (
+                  <button onClick={() => reuse(true)}>Save as routine</button>
+                )}
+              {notice && <p role="status">{notice}</p>}
               <SessionMetrics session={current} history={data.history} />
               {previous ? (
                 <button aria-pressed={compare} onClick={() => toggle(!compare)}>
