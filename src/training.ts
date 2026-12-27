@@ -45,6 +45,7 @@ export function updateBlock(
   change: (block: Block) => void,
   auto: boolean,
   now: number,
+  exerciseSeconds?: number,
 ) {
   const b = s.blocks[i];
   const before = new Map(b.sets.map((x) => [x.id, { ...x }]));
@@ -75,7 +76,8 @@ export function updateBlock(
   }
   if (auto) {
     const seconds = s.timer.seconds ?? 90;
-    s.timer = { seconds, left: seconds * 1000, deadline: now + seconds * 1000 };
+    const left = (exerciseSeconds ?? seconds) * 1000;
+    s.timer = { seconds, exerciseSeconds, left, deadline: now + left };
   }
 }
 export function removeBlock(s: Session, index: number) {
@@ -99,6 +101,13 @@ export function undoRemoval(s: Session) {
     if (!block) return;
     block.sets.splice(r.index, 0, r.item);
   } else {
+    if (r.replacement) {
+      const swapped = s.blocks.findIndex((x) => x.id === r.replacement);
+      if (swapped >= 0) {
+        s.blocks.splice(swapped, 1);
+        if (s.blocks[swapped]) s.blocks[swapped].linked = false;
+      }
+    }
     const index = Math.min(r.index, s.blocks.length);
     const next = s.blocks[index];
     if (next) next.linked = next.id === r.linkedNext;

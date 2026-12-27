@@ -21,6 +21,9 @@ const common = { id, name, archived: z.boolean() };
 const exercise = z.strictObject({
   ...common,
   group: name,
+  equipment: z.string().trim().max(80).optional(),
+  favorite: z.boolean().optional(),
+  rest: z.int().min(1).max(3600).optional(),
   notes: z.string().max(3000),
   kind: z.enum(kinds),
 });
@@ -118,6 +121,34 @@ const schema = z
   });
 export type Journal = z.infer<typeof schema>;
 
+export const equipment: Record<string, string> = {
+  "Lat Pulldown": "Cable",
+  "Barbell Row": "Barbell",
+  "Seated Cable Row": "Cable",
+  Deadlift: "Barbell",
+  "Dumbbell Curl": "Dumbbells",
+  "Hammer Curl": "Dumbbells",
+  "Bench Press": "Barbell",
+  "Incline Dumbbell Press": "Dumbbells",
+  "Cable Fly": "Cable",
+  "Triceps Pushdown": "Cable",
+  "Overhead Extension": "Dumbbell",
+  Squat: "Barbell",
+  "Leg Press": "Machine",
+  "Romanian Deadlift": "Barbell",
+  "Leg Curl": "Machine",
+  "Calf Raise": "Machine",
+  "Overhead Press": "Barbell",
+  "Lateral Raise": "Dumbbells",
+  "Reverse Fly": "Dumbbells",
+  "Pull-up": "Pull-up bar",
+  "Assisted Pull-up": "Machine",
+  "Push-up": "Bodyweight",
+  Crunch: "Bodyweight",
+  "Leg Raise": "Bodyweight",
+  Cycling: "Bike",
+  Rowing: "Rower",
+};
 export function starter(mode: Mode): Journal {
   const exercises: Exercise[] = [];
   const routines: Routine[] = [];

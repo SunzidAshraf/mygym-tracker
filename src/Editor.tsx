@@ -1,3 +1,6 @@
+import { equipment } from "./data";
+import { visible } from "./extras";
+import { Grip } from "./Drag";
 import { targetText } from "./TrainingTools";
 import { loadText } from "./units";
 import { newBlock, target, type Target } from "./session";
@@ -74,6 +77,7 @@ export function Editor({ base, item, store, done, addToWorkout }: Props) {
   }
   return (
     <form
+      data-sort-list
       onSubmit={(e) => {
         e.preventDefault();
         void save(x);
@@ -110,6 +114,46 @@ export function Editor({ base, item, store, done, addToWorkout }: Props) {
               onChange={(e) => change({ ...x, group: e.target.value })}
             />
           </label>
+          {visible(base, "search") && (
+            <label>
+              Equipment
+              <input
+                maxLength={80}
+                value={x.equipment ?? equipment[x.name] ?? ""}
+                placeholder="e.g. Cable"
+                onChange={(e) => change({ ...x, equipment: e.target.value })}
+              />
+            </label>
+          )}
+          {visible(base, "favorites") && (
+            <button
+              type="button"
+              aria-pressed={!!x.favorite}
+              onClick={() => change({ ...x, favorite: !x.favorite })}
+            >
+              {x.favorite ? "★ Favorite" : "☆ Favorite"}
+            </button>
+          )}
+          {visible(base, "exerciseRest") && (
+            <label>
+              Rest after a set (seconds)
+              <input
+                type="number"
+                min={1}
+                max={3600}
+                inputMode="numeric"
+                placeholder="Use workout timer"
+                value={x.rest ?? ""}
+                onChange={(e) =>
+                  change({
+                    ...x,
+                    rest: e.target.value ? Number(e.target.value) : undefined,
+                  })
+                }
+              />
+              <em>Used when automatic rest is on.</em>
+            </label>
+          )}
           <datalist id="groups">
             {[...new Set(base.exercises.map((e) => e.group))].map((g) => (
               <option key={g}>{g}</option>
@@ -162,8 +206,11 @@ export function Editor({ base, item, store, done, addToWorkout }: Props) {
               if ("items" in x) change({ ...x, items });
             }
             return (
-              <div className="targetRow" key={id}>
+              <div className="targetRow" key={id} data-sort-index={i}>
                 <article>
+                  {visible(base, "drag") && x.items.length > 1 && (
+                    <Grip name={ex.name} move={(to) => move(to - i)} />
+                  )}
                   <span>
                     {ex.name}
                     {plan?.pattern && (

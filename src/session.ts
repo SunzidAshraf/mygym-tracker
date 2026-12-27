@@ -52,7 +52,7 @@ function validRemoval(s: {
   ended: number | null;
   removed?:
     | { type: "set"; blockId: string; item: Entry }
-    | { type: "exercise"; item: Block };
+    | { type: "exercise"; replacement?: string; item: Block };
 }) {
   const r = s.removed;
   if (!r) return true;
@@ -60,6 +60,7 @@ function validRemoval(s: {
   if (r.type === "exercise") {
     const b = r.item;
     return (
+      (!r.replacement || s.blocks.some((x) => x.id === r.replacement)) &&
       !s.blocks.some((x) => x.id === b.id) &&
       new Set(b.sets.map((x) => x.id)).size === b.sets.length &&
       b.sets.every((x) => !x.completed || validEntry(b, x))
@@ -86,6 +87,7 @@ export const session = z
       .optional(),
     timer: z.strictObject({
       deadline: timestamp.nullable(),
+      exerciseSeconds: z.int().min(1).max(3600).optional(),
       left: z.int().min(0).max(3600000),
       seconds: z.int().min(1).max(3600).optional(),
     }),
@@ -103,6 +105,7 @@ export const session = z
           index: z.int().nonnegative(),
           item: block,
           previous: z.uuid().optional(),
+          replacement: z.uuid().optional(),
           linkedNext: z.uuid().optional(),
         }),
       ])

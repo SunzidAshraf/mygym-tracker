@@ -37,11 +37,12 @@ import { Editor } from "./Editor";
 import { Schedule } from "./Schedule";
 import { History } from "./History";
 import { FeatureSettings, Journals } from "./Journals";
-import type { JournalPage } from "./extras";
+import { visible, type JournalPage } from "./extras";
 import { Home, Bottom, type Tab } from "./Home";
 import { Progress } from "./Progress";
 import { Workout } from "./Workout";
 import { csv } from "./session";
+import { equipment } from "./data";
 import "./style.css";
 
 type InstallEvent = Event & { prompt: () => Promise<void> };
@@ -202,10 +203,26 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
   const rows = (routine ? data.routines : data.exercises).filter(
     (x) =>
       x.archived === archived &&
-      (x.name + " " + ("group" in x ? x.group : ""))
+      (
+        x.name +
+        " " +
+        ("group" in x
+          ? x.group +
+            " " +
+            (visible(data, "search")
+              ? (x.equipment ?? equipment[x.name] ?? "")
+              : "")
+          : "")
+      )
         .toLowerCase()
         .includes(query.toLowerCase()),
   );
+  if (visible(data, "favorites"))
+    rows.sort(
+      (a, b) =>
+        Number("favorite" in b && !!b.favorite) -
+        Number("favorite" in a && !!a.favorite),
+    );
   function add() {
     const base = { name: "", archived: false, id: crypto.randomUUID() };
     edit({
@@ -392,7 +409,11 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
                 <input
                   type="search"
                   aria-label="Search"
-                  placeholder={"Search " + label + "s"}
+                  placeholder={
+                    !routine && visible(data, "search")
+                      ? "Name, muscle or equipment"
+                      : "Search " + label + "s"
+                  }
                   value={query}
                   onChange={(e) => search(e.target.value)}
                 />
@@ -426,10 +447,22 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
                   >
                     <b>{routine ? <Layers /> : <Dumbbell />}</b>
                     <span>
+                      {"favorite" in x &&
+                      visible(data, "favorites") &&
+                      x.favorite
+                        ? "★ "
+                        : ""}
                       {x.name}
                       <em>
                         {"group" in x
-                          ? x.group + " · " + x.kind
+                          ? [
+                              x.group,
+                              x.kind,
+                              visible(data, "search") &&
+                                (x.equipment ?? equipment[x.name]),
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")
                           : names.length +
                             " exercises · " +
                             (names.join(", ") || "Add exercises")}

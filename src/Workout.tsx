@@ -1,3 +1,5 @@
+import { equipment } from "./data";
+import { Grip } from "./Drag";
 import { visible } from "./extras";
 import { WorkoutTools, targetText, useScreenAwake } from "./TrainingTools";
 import { removeBlock, undoRemoval, updateBlock } from "./training";
@@ -80,6 +82,9 @@ export function Workout({
       <>
         <small>SESSION SAVED</small>
         <h2>{summary.name}</h2>
+        {visible(data, "notes") && summary.notes && (
+          <p className="sessionNotes">{summary.notes}</p>
+        )}
         <p>
           {timeLabel(workoutMs(summary, summary.ended!))} · {count}{" "}
           {count === 1 ? "exercise" : "exercises"}
@@ -281,7 +286,7 @@ function Clock({
     };
   }, []);
   const { deadline, left, seconds = 90 } = s.timer;
-  const total = seconds * 1000;
+  const total = (s.timer.exerciseSeconds ?? seconds) * 1000;
 
   const [custom, type] = useState(String(seconds));
   function choose(value: number) {
@@ -304,7 +309,7 @@ function Clock({
         >
           <span>
             {ms ? timeLabel(ms + 999) : "Rest over"}
-            <em>Rest timer</em>
+            <em>{s.timer.exerciseSeconds ? "Custom rest" : "Rest timer"}</em>
           </span>
           <ChevronDown />
         </button>
@@ -314,9 +319,9 @@ function Clock({
             tick(time);
             set(
               running
-                ? { seconds, deadline: null, left: remaining(time) }
+                ? { ...s.timer, deadline: null, left: remaining(time) }
                 : {
-                    seconds,
+                    ...s.timer,
                     deadline: time + (ms || total),
                     left: ms || total,
                   },
@@ -325,7 +330,10 @@ function Clock({
         >
           {running ? "Pause" : ms && ms < total ? "Resume" : "Start"}
         </button>
-        <button aria-label="Reset timer" onClick={() => choose(seconds)}>
+        <button
+          aria-label="Reset timer"
+          onClick={() => set({ ...s.timer, left: total, deadline: null })}
+        >
           <RotateCcw />
         </button>
         {control && (
@@ -595,11 +603,25 @@ function Logger({
     .flatMap((b) => b.sets)
     .filter((x) => x.type !== "Warm-up");
   const completed = work.filter((x) => x.completed).length;
+  const [query, search] = useState("");
+  const [swap, replace] = useState("");
+  const restFor = (id: string) =>
+    visible(data, "exerciseRest")
+      ? data.exercises.find((e) => e.id === id)?.rest
+      : undefined;
   const available = data.exercises.filter(
     (e) => !e.archived && !s.blocks.some((b) => b.id === e.id),
   );
+  if (visible(data, "favorites"))
+    available.sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite));
+  const choices = available.filter((e) =>
+    [e.name, e.group, e.equipment ?? equipment[e.name]]
+      .join(" ")
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
   return (
-    <fieldset disabled={busy} className="logger">
+    <fieldset data-sort-list disabled={busy} className="logger">
       <header>
         <button aria-label="Back to Home" onClick={() => exit("back")}>
           <ArrowLeft />
@@ -662,6 +684,7 @@ function Logger({
                         fn,
                         data.options.autoRest,
                         Date.now(),
+                        restFor(current.block.id),
                       ),
                     )
                   }
@@ -771,14 +794,18 @@ function Logger({
       {s.blocks.map((b, i) => {
         const hint = data.exercises.find((e) => e.id === b.id)?.notes;
         return (
-          <div className="exercisePair" key={b.id}>
+          <div className="exercisePair" key={b.id} data-sort-index={i}>
             <section className="block">
               {b.linked && <small>SUPERSET WITH PREVIOUS</small>}
               <article>
+                {visible(data, "drag") && s.blocks.length > 1 && (
+                  <Grip name={b.name} move={(to) => move(i, to)} />
+                )}
                 <span>
                   <h3>{b.name}</h3>
                   <em>
                     {b.group} · {b.kind}
+                    {restFor(b.id) ? " · " + restFor(b.id) + "s rest" : ""}
                   </em>
                 </span>
                 <button
@@ -797,6 +824,11 @@ function Logger({
                     if ((e.target as Element).closest("button")) selectMenu("");
                   }}
                 >
+                  {visible(data, "replace") && available.length > 0 && (
+                    <button onClick={() => replace(b.id)}>
+                      Replace exercise
+                    </button>
+                  )}
                   {i > 0 && (
                     <button
                       onClick={() =>
@@ -830,6 +862,52 @@ function Logger({
                   </button>
                 </div>
               )}
+              {swap === b.id && (
+                <div className="swap">
+                  <select
+                    aria-label={"Replace " + b.name}
+                    value=""
+                    onChange={(e) => {
+                      const sub = available.find(
+                        (ex) => ex.id === e.target.value,
+                      );
+                      if (
+                        !sub ||
+                        !confirm(
+                          "Replace " +
+                            b.name +
+                            " and its sets and notes with " +
+                            sub.name +
+                            "? Undo will restore this exercise.",
+                        )
+                      )
+                        return;
+                      edit((d) => {
+                        removeBlock(d, i);
+                        d.blocks.splice(i, 0, newBlock(sub, data.history));
+                        if (d.removed?.type === "exercise")
+                          d.removed.replacement = sub.id;
+                      });
+                      replace("");
+                    }}
+                  >
+                    <option disabled value="">
+                      Choose replacement
+                    </option>
+                    {available.map((ex) => (
+                      <option key={ex.id} value={ex.id}>
+                        {ex.name} · {ex.group}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    aria-label="Cancel replacement"
+                    onClick={() => replace("")}
+                  >
+                    <X />
+                  </button>
+                </div>
+              )}
               {b.target && (
                 <div className="goal">
                   Target · {targetText(b.target, data.unit)}
@@ -844,7 +922,14 @@ function Logger({
                 ).filter((row) => !b.target || row.type === "Work")}
                 change={(fn) =>
                   edit((d) =>
-                    updateBlock(d, i, fn, data.options.autoRest, Date.now()),
+                    updateBlock(
+                      d,
+                      i,
+                      fn,
+                      data.options.autoRest,
+                      Date.now(),
+                      restFor(b.id),
+                    ),
                   )
                 }
               />
@@ -863,6 +948,26 @@ function Logger({
           </div>
         );
       })}
+      {visible(data, "search") && (
+        <details
+          className="extra searchExercises"
+          onToggle={(e) => {
+            if (!e.currentTarget.open) search("");
+          }}
+        >
+          <summary>Find exercise</summary>
+          <input
+            type="search"
+            aria-label="Find exercise"
+            placeholder="Name, muscle or equipment"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+          {query.trim() && !choices.length && (
+            <em>No matches. Try another search or create an exercise below.</em>
+          )}
+        </details>
+      )}
       {
         <select
           value=""
@@ -872,12 +977,20 @@ function Logger({
               if (canLeave.current()) create(true);
               return;
             }
+            search("");
             const exercise = available.find((x) => x.id === e.target.value)!;
             edit((d) => {
               if (
                 d.removed?.type === "exercise" &&
                 d.removed.item.id === exercise.id
               ) {
+                if (
+                  d.removed.replacement &&
+                  !confirm(
+                    "Restore the original exercise and remove its replacement, including edits?",
+                  )
+                )
+                  return;
                 undoRemoval(d);
                 return;
               }
@@ -889,8 +1002,9 @@ function Logger({
             + Add exercise
           </option>
           <option value="custom">+ Create exercise</option>
-          {available.map((e) => (
+          {choices.map((e) => (
             <option value={e.id} key={e.id}>
+              {visible(data, "favorites") && e.favorite ? "★ " : ""}
               {e.name} · {e.kind}
               {s.removed?.type === "exercise" && s.removed.item.id === e.id
                 ? " · Restore"
@@ -920,7 +1034,20 @@ function Logger({
       <button onClick={() => exit("discard")}>Discard workout</button>
       <div className="dock">
         {s.removed && (
-          <button className="undo" onClick={() => edit(undoRemoval)}>
+          <button
+            className="undo"
+            onClick={() => {
+              if (
+                s.removed?.type === "exercise" &&
+                s.removed.replacement &&
+                !confirm(
+                  "Undo replacement? This removes the replacement and any edits to it.",
+                )
+              )
+                return;
+              edit(undoRemoval);
+            }}
+          >
             Undo remove{" "}
             {s.removed.type === "set"
               ? "set " + (s.removed.index + 1)
