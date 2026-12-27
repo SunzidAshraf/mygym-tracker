@@ -13,6 +13,30 @@ import {
   changeClock,
 } from "./session";
 
+test("v10 preserves draft, trash round trips and rejects duplicate sessions", async () => {
+  const j = starter("personal");
+  const { trash, active, ...base } = j;
+  const draft = start(j, j.routines[0]);
+  const old = new Dexie("mygym-personal");
+  old.version(10).stores({ library: "", drafts: "" });
+  await old.table("library").add({ ...base, version: 10 }, "journal");
+  await old.table("drafts").add(draft, "current");
+  old.close();
+  const upgraded = await personal.read();
+  expect(upgraded).toEqual(
+    validate({ ...base, version: 10, active: draft }, "personal"),
+  );
+  expect(upgraded.active).toEqual(draft);
+  const removed = { ...start(j), ended: Date.now() };
+  await personal.save(upgraded, { ...upgraded, trash: [removed] });
+  const saved = await personal.read();
+  expect(validate(JSON.parse(JSON.stringify(saved)), "personal").trash).toEqual(
+    [removed],
+  );
+  expect(() =>
+    validate({ ...saved, history: [removed] }, "personal"),
+  ).toThrow();
+});
 test("prefill follows the newest completed set even when a backup is reordered", () => {
   const j = starter("personal");
   const sessions = [40, 60, 80].map((kg, i) => {
@@ -90,16 +114,14 @@ test("a v9 journal keeps its active workout and concurrent widget changes", asyn
   const draft = start({ ...base, active });
   const db = new Dexie("mygym-personal");
   db.version(9).stores({ library: "", drafts: "" });
-  await db
-    .table("library")
-    .add(
-      {
-        ...base,
-        version: 9,
-        hidden: { sports: null, blood: "9999-01-01", recent: "2000-01-01" },
-      },
-      "journal",
-    );
+  await db.table("library").add(
+    {
+      ...base,
+      version: 9,
+      hidden: { sports: null, blood: "9999-01-01", recent: "2000-01-01" },
+    },
+    "journal",
+  );
   await db.table("drafts").add(draft, "current");
   db.close();
   expect((await personal.read()).hidden).toEqual({ sports: true, blood: true });
@@ -167,7 +189,7 @@ test("v4 upgrade keeps history, body weights and the active draft", async () => 
   expect(upgraded).toEqual({
     ...old,
     active: draft,
-    version: 10,
+    version: 11,
     weightStep: 2.5,
   });
   expect(validate({ ...old, active: draft }, "personal")).toEqual(upgraded);
@@ -319,7 +341,7 @@ test("reject broken references, unknown fields, wrong versions and stale writes"
   for (const changes of [
     { exercises: [] },
     { future: true },
-    { version: 11 },
+    { version: j.version + 1 },
     { weightStep: 0 },
     { routines: [...j.routines, j.routines[0]] },
   ]) {

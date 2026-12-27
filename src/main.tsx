@@ -516,6 +516,8 @@ function Preferences({
         return [
           j.history.length +
             " finished workouts, " +
+            j.trash.length +
+            " in recycle bin, " +
             j.exercises.length +
             " exercises, " +
             j.routines.length +

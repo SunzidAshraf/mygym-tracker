@@ -52,7 +52,8 @@ const schema = z
     app: z
       .enum(["MyGym Tracker", "Outlift"])
       .transform(() => "Outlift" as const),
-    version: z.literal(10),
+    version: z.literal(11),
+    trash: z.array(session),
     donations: z
       .array(z.iso.date())
       .refine((d) => new Set(d).size === d.length),
@@ -91,14 +92,13 @@ const schema = z
     ];
     if (plans.some((p) => p && !data.routines.some((r) => r.id === p.id)))
       ctx.addIssue({ code: "custom", message: "Unknown scheduled routine" });
-    const sessions = data.active
-      ? [data.active, ...data.history]
-      : data.history;
+    const finished = [...data.history, ...data.trash];
+    const sessions = data.active ? [data.active, ...finished] : finished;
     if (
       data.active?.ended != null ||
       (data.active?.removed?.type === "exercise" &&
         !ids.has(data.active.removed.item.id)) ||
-      data.history.some((s) => s.ended === null) ||
+      finished.some((s) => s.ended === null) ||
       new Set(sessions.map((s) => s.id)).size !== sessions.length ||
       sessions.some((s) => s.blocks.some((b) => !ids.has(b.id)))
     )
@@ -168,7 +168,8 @@ export function starter(mode: Mode): Journal {
   if (mode === "demo") plan("Demo · Full Body", [11, 6, 1, 16, 23]);
   const journal: Journal = {
     app: "Outlift",
-    version: 10,
+    version: 11,
+    trash: [],
     donations: [],
     hidden: {},
     options: { ...preferences },
@@ -261,6 +262,13 @@ export function validate(input: unknown, mode: Mode) {
     if (old.success)
       input = { ...input, version: 10, hidden: permanentChoices(old.data) };
   }
+  if (
+    input &&
+    typeof input === "object" &&
+    "version" in input &&
+    input.version === 10
+  )
+    input = { trash: [], ...input, version: 11 };
   const result = schema.safeParse(input);
   if (!result.success) throw Error("Invalid or unsupported Outlift backup.");
   if (result.data.mode !== mode)
@@ -353,6 +361,12 @@ export class Store {
             hidden: permanentChoices(legacyHidden.parse(journal.hidden)),
           });
       });
+    this.db
+      .version(11)
+      .stores({ library: "" })
+      .upgrade(async (tx) => {
+        await tx.table("library").update("journal", { version: 11, trash: [] });
+      });
     this.drafts = this.db.table("drafts");
     this.library = this.db.table("library");
     this.db.on("populate", () => {
@@ -385,7 +399,7 @@ export class Store {
       const base = await this.library.get("journal");
       if (
         !base ||
-        base.history.some((s) => s.id === draft.id) ||
+        [...base.history, ...base.trash].some((s) => s.id === draft.id) ||
         draft.blocks.some(
           (b) =>
             !base.exercises.some(

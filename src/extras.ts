@@ -2,6 +2,7 @@ import type { Journal } from "./data";
 import { dateOf, localDate } from "./calendar";
 
 export const features = [
+  "bin",
   "runs",
   "sports",
   "blood",
@@ -19,6 +20,7 @@ export const features = [
 export type Feature = (typeof features)[number];
 export type JournalPage = "runs" | "sports" | "blood";
 export const labels: Record<Feature, string> = {
+  bin: "Recycle bin",
   runs: "Running & marathons",
   sports: "Sports & activities",
   blood: "Blood donation",

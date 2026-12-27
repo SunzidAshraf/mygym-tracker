@@ -1,3 +1,4 @@
+import { visible } from "./extras";
 import { useState, useEffect } from "react";
 import { ArrowLeft, ChevronRight, Trash2 } from "lucide-react";
 import type { Journal, Store } from "./data";
@@ -26,6 +27,7 @@ const date = (s: Session) =>
     timeStyle: "short",
   });
 export function History({ data, store, back, guard }: Props) {
+  const [bin, setBin] = useState(false);
   const [filter, search] = useState("");
   const [selected, select] = useState("");
   const [compare, toggle] = useState(false);
@@ -62,7 +64,11 @@ export function History({ data, store, back, guard }: Props) {
     if (
       deleting &&
       !confirm(
-        "Permanently delete " + current.name + " from " + date(current) + "?",
+        "Move " +
+          current.name +
+          " from " +
+          date(current) +
+          " to the recycle bin? You can restore it from History.",
       )
     )
       return;
@@ -85,13 +91,45 @@ export function History({ data, store, back, guard }: Props) {
     }
     lock(true);
     try {
-      await store.save(base, { ...base, history });
+      await store.save(base, {
+        ...base,
+        history,
+        trash: deleting ? [current, ...base.trash] : base.trash,
+      });
       edit(undefined);
       report("");
       if (deleting) {
         select("");
         toggle(false);
       }
+    } catch (e) {
+      report(String(e));
+    } finally {
+      lock(false);
+    }
+  }
+  async function recover(s: Session, purge = false) {
+    if (
+      purge &&
+      !confirm(
+        "Permanently delete " +
+          s.name +
+          " from " +
+          date(s) +
+          "? This cannot be undone.",
+      )
+    )
+      return;
+    lock(true);
+    report("");
+    try {
+      await store.save(data, {
+        ...data,
+        trash: data.trash.filter((x) => x.id !== s.id),
+        history: purge
+          ? data.history
+          : [s, ...data.history].sort((a, b) => b.started - a.started),
+      });
     } catch (e) {
       report(String(e));
     } finally {
@@ -135,6 +173,37 @@ export function History({ data, store, back, guard }: Props) {
                 ? "No sessions on this date."
                 : "Your finished workouts will appear here."}
             </p>
+          )}
+          {visible(data, "bin") && (
+            <details
+              className="panel extra"
+              open={bin}
+              onToggle={(e) => setBin(e.currentTarget.open)}
+            >
+              <summary>Recycle bin · {data.trash.length}</summary>
+              <p>
+                Deleted sessions stay here and in JSON backups until permanently
+                deleted. They do not count toward records.
+              </p>
+              {data.trash.map((s) => (
+                <article key={s.id}>
+                  <span>
+                    {s.name}
+                    <em>{date(s)}</em>
+                  </span>
+                  <button disabled={busy} onClick={() => recover(s)}>
+                    Restore
+                  </button>
+                  <button
+                    disabled={busy}
+                    aria-label={"Permanently delete " + s.name}
+                    onClick={() => recover(s, true)}
+                  >
+                    <Trash2 />
+                  </button>
+                </article>
+              ))}
+            </details>
           )}
           <div className="cards">
             {rows.map((s) => (
