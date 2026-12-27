@@ -1,5 +1,14 @@
 # Outlift 3.0
 
+## Fixed in 3.0.1
+
+- **Power loss.** On Android, losing power during a save can leave a gap in Chrome's storage file. Chrome then deletes the whole journal at a later start, even when every save was confirmed. Outlift now keeps a second copy as private files outside the database, checks it at every start and brings the journal back.
+- Home cards no longer overlap on tablets and computers after changing their order.
+- The report month is a list, so it also works in browsers without a month picker.
+- Search finds several words in any order, such as *barbell chest*.
+- Dragging keeps scrolling at the screen edge and works behind the bottom buttons.
+- The CSV includes workout notes.
+
 ## New in 3.0
 
 All 13 additions have their own switches under **Home → Customize Home** or **Settings → Show or hide sections**. Six main navigation positions remain. Hiding a control keeps the associated data. Disabling favorite ordering or custom exercise rest also stops applying that preference.
@@ -113,7 +122,7 @@ Open the printed localhost address. In another terminal run `npm run e2e` with C
 
 ## Architecture and decisions
 
-React renders the selected mode and library. Editor.tsx keeps a library draft until Save. The Store in src/data.ts handles the journal, while themeStore.ts handles local appearance. Dexie schema v11 keeps the active workout separate from the library and finished sessions. A transaction checks the revision before writing. Zod validates imports and saved data, including backups from versions 1 through 10. A temporary localStorage copy covers the interval before IndexedDB confirms a workout edit.
+React renders the selected mode and library. Editor.tsx keeps a library draft until Save. The Store in src/data.ts handles the journal, while themeStore.ts handles local appearance. Dexie schema v11 keeps the active workout separate from the library and finished sessions. A transaction checks the revision before writing. Zod validates imports and saved data, including backups from versions 1 through 10. A temporary localStorage copy covers the interval before IndexedDB confirms a workout edit. Every save raises a number. A worker (src/copyWorker.ts) writes the journal and the open workout with that number to the origin private file system. Two files take turns, each with a checksum, so an interrupted write never spoils both. If the files hold a later number than the database at start, Store.repair brings the lost saves back.
 
 Vite builds relative asset URLs for a repository subpath. Workbox caches the app files. The browser stores journal data separately in IndexedDB. Future database changes need additive, tested migrations and backward-compatible backup readers.
 
@@ -131,7 +140,7 @@ Keep exports outside the repository. JSON backups are readable plaintext. Git ig
 
 ## Known limits
 
-The browser can deny persistent storage. Clearing site data removes local copies. Export before switching devices, browsers or hosts. Use one workout tab at a time. The timer follows the device clock and has no background alarm. Physical Android testing is pending. Estimates use Epley for 2–12 reps. Journal dates use the device time zone. The screenshots use isolated test data.
+The second copy needs a browser with private files. Without them, for example in some private windows, only the database and your exports hold the journal. Android writes the names of new files to disk after about 35 seconds, so the protection starts half a minute after this version is first opened. The second copy does not replace a JSON backup, because clearing site data also removes it. The browser can deny persistent storage. Clearing site data removes local copies. Export before switching devices, browsers or hosts. Use one workout tab at a time. The timer follows the device clock and has no background alarm. Physical Android testing is pending. Estimates use Epley for 2–12 reps. Journal dates use the device time zone. The screenshots use isolated test data.
 
 ## How I used AI
 

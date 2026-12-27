@@ -279,6 +279,8 @@ export function makeTemplate(
   const { blocks } = repeatWorkout(j, original);
   if (!blocks.length || !name.trim())
     throw Error("Choose a name and a workout with exercises.");
+  if (name.trim().length > 80)
+    throw Error("Use up to 80 characters for the routine name.");
   const targets: Record<string, Target> = {};
   for (const b of blocks) {
     if (b.sets.length > 100)
@@ -344,6 +346,7 @@ export function csv(history: Session[], unit: Unit = "kg") {
       "km",
       "Notes",
       "Workout seconds",
+      "Workout notes",
     ],
   ];
   for (const s of history)
@@ -368,6 +371,7 @@ export function csv(history: Session[], unit: Unit = "kg") {
           b.kind === "Cardio" ? x.second : "",
           b.notes,
           Math.floor(workoutMs(s, s.ended!) / 1000),
+          s.notes ?? "",
         ]),
       );
   return rows.map((row) => row.map(quote).join(",")).join("\r\n");

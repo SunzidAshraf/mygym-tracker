@@ -193,6 +193,17 @@ export function FeatureSettings({
 }: Props & { back: () => void }) {
   const [error, report] = useState("");
   const [saving, setSaving] = useState<Partial<Record<Feature, boolean>>>({});
+  function settle(done: (key: Feature, show?: boolean) => boolean) {
+    setSaving((previous) =>
+      Object.fromEntries(
+        Object.entries(previous).filter(
+          ([k, show]) => !done(k as Feature, show),
+        ),
+      ),
+    );
+  }
+  // Hold the new position until the saved journal shows it, so a switch never jumps back.
+  useEffect(() => settle((key, show) => visible(data, key) === show), [data]);
   async function toggle(key: Feature, show: boolean) {
     report("");
     setSaving((previous) => ({ ...previous, [key]: show }));
@@ -200,12 +211,7 @@ export function FeatureSettings({
       await store.setVisible(key, show);
     } catch {
       report("Could not save " + labels[key] + ". Try again.");
-    } finally {
-      setSaving((previous) => {
-        const next = { ...previous };
-        delete next[key];
-        return next;
-      });
+      settle((k) => k === key);
     }
   }
   return (

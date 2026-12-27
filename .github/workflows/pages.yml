@@ -16,8 +16,8 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run e2e
-      - run: TEST_BROWSER=firefox npx playwright test responsive.spec.ts
-      - run: TEST_BROWSER=webkit npx playwright test responsive.spec.ts
+      - run: TEST_BROWSER=firefox npx playwright test responsive.spec.ts recovery.spec.ts
+      - run: TEST_BROWSER=webkit npx playwright test responsive.spec.ts recovery.spec.ts
       - name: Check Microsoft Edge on the runner
         run: |
           if ! command -v microsoft-edge >/dev/null; then npx playwright install msedge; fi

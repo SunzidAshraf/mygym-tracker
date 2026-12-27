@@ -1,6 +1,6 @@
 import { equipment } from "./data";
 import { Grip } from "./Drag";
-import { visible } from "./extras";
+import { matches, visible } from "./extras";
 import { WorkoutTools, targetText, useScreenAwake } from "./TrainingTools";
 import { removeBlock, undoRemoval, updateBlock } from "./training";
 import { Maximize, ChevronLeft, ChevronRight } from "lucide-react";
@@ -616,10 +616,7 @@ function Logger({
   if (visible(data, "favorites"))
     available.sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite));
   const choices = available.filter((e) =>
-    [e.name, e.group, e.equipment ?? equipment[e.name]]
-      .join(" ")
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
+    matches(query, e.name, e.group, e.equipment ?? equipment[e.name]),
   );
   return (
     <fieldset data-sort-list disabled={busy} className="logger">

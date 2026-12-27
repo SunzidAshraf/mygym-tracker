@@ -46,7 +46,9 @@
     grid-column: 2;
     grid-row: 1;
   }
-  .dashboard .weekCard + .stats {
+  /* Whichever comes second goes below the first, in any order. */
+  .dashboard .weekCard ~ .stats,
+  .dashboard .stats ~ .weekCard {
     grid-row: 2;
   }
   .dashboard .journalWidgets {

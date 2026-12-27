@@ -67,6 +67,14 @@ export const labels: Record<Feature, string> = {
   nutrition: "Nutrition",
   recent: "Recent sessions",
 };
+// Every word must appear somewhere, in any order. "barbell chest" finds Bench Press.
+export function matches(query: string, ...fields: (string | undefined)[]) {
+  const text = fields.join(" ").toLowerCase();
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .every((word) => text.includes(word));
+}
 export function visible(data: Journal, key: Feature) {
   return !data.hidden[key];
 }

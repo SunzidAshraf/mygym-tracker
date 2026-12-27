@@ -20,6 +20,21 @@ export function heatDays(history: Session[], today: string) {
   });
 }
 
+// Newest first, from the first counted session to this month.
+export function months(history: Session[], today: string) {
+  const first = activity(history, "All", today)[0]?.day ?? today;
+  const list: string[] = [];
+  let [year, month] = today.split("-").map(Number);
+  for (;;) {
+    const key = year + "-" + String(month).padStart(2, "0");
+    list.push(key);
+    if (key <= first.slice(0, 7)) return list;
+    if (!--month) {
+      month = 12;
+      year--;
+    }
+  }
+}
 export function monthly(history: Session[], month: string, today: string) {
   const rows = activity(history, "All", today).filter(
     (r) => r.day.slice(0, 7) === month,

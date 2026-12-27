@@ -1,3 +1,13 @@
+/* Cover the strip between the sticky buttons and the bottom navigation. */
+@media (max-width: 999px) {
+  .withNav .dock {
+    box-shadow: 0 10px 0 var(--page);
+  }
+}
+form > label > em {
+  display: block;
+  margin: 6px 0 14px;
+}
 .panel.extra,
 .extra {
   margin: 14px 0;
@@ -133,6 +143,9 @@ button.grip {
   padding: 10px 0 18px;
   overflow-wrap: anywhere;
   min-width: 0;
+}
+.insightBody p + h3 {
+  margin-top: 16px;
 }
 .insightBody h3 {
   font-size: 17px;

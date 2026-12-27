@@ -95,7 +95,7 @@ test("Home order, chart drilldown and report download", async ({ page: p }) => {
   previous.setMonth(previous.getMonth() - 1);
   await p
     .getByLabel("Report month")
-    .fill(
+    .selectOption(
       previous.getFullYear() +
         "-" +
         String(previous.getMonth() + 1).padStart(2, "0"),

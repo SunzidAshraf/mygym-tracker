@@ -16,6 +16,7 @@ import {
 } from "./session";
 import { calendar } from "./calendar";
 import { seedDemo } from "./dashboard";
+import type { Copies } from "./copies";
 
 export type Mode = "personal" | "demo";
 export const weightSteps = [0.25, 0.5, 1, 1.25, 2, 2.5, 5, 10];
@@ -328,7 +329,10 @@ export class Store {
   private db: Dexie;
   private library: Table<Omit<Journal, "active">, string>;
   private drafts: Table<Session, string>;
-  constructor(readonly mode: Mode) {
+  constructor(
+    readonly mode: Mode,
+    private copies?: Copies,
+  ) {
     this.db = new Dexie("mygym-" + mode, {
       chromeTransactionDurability: "strict",
     });
@@ -421,6 +425,124 @@ export class Store {
       return this.library.add(base, "journal");
     });
   }
+  // Every save raises one number, so a restart can tell when the database lost something.
+  private async count() {
+    const n = (await this.savedNumber()) + 1;
+    await (this.drafts as Table).put({ n }, "saves");
+  }
+  private async savedNumber(): Promise<number> {
+    return (await (this.drafts as Table).get("saves"))?.n ?? 0;
+  }
+  private libraryChanged = false;
+  private copyWanted = false;
+  private copying?: Promise<void>;
+  // Runs after a save. Edits made while a copy is being written share the next one.
+  private copy(library = true) {
+    if (!this.copies) return;
+    this.libraryChanged ||= library;
+    this.copyWanted = true;
+    this.copying ??= this.writeCopies()
+      .catch(() => {})
+      .finally(() => (this.copying = undefined));
+  }
+  private async writeCopies() {
+    while (this.copyWanted) {
+      this.copyWanted = false;
+      const library = this.libraryChanged;
+      this.libraryChanged = false;
+      try {
+        const now = await this.db.transaction(
+          "r",
+          this.library,
+          this.drafts,
+          async () => ({
+            number: await this.savedNumber(),
+            base: library ? await this.library.get("journal") : undefined,
+            draft: (await this.drafts.get("current")) ?? null,
+          }),
+        );
+        if (now.base)
+          await this.copies!.write(this.mode + "-journal", {
+            number: now.number,
+            text: JSON.stringify(now.base),
+          });
+        await this.copies!.write(this.mode + "-workout", {
+          number: now.number,
+          text: JSON.stringify(now.draft),
+        });
+      } catch (e) {
+        // Include the library again next time, then let the next save retry.
+        this.libraryChanged ||= library;
+        throw e;
+      }
+    }
+  }
+  // Wait for the second copy to catch up. Used by tests.
+  async copied() {
+    while (this.copying) await this.copying;
+  }
+  // Run once at every start, before showing the journal. Returns true if saves were brought back.
+  async repair() {
+    if (!this.copies) return false;
+    let restored = false;
+    try {
+      const [library, workout] = await Promise.all([
+        this.copies.read(this.mode + "-journal"),
+        this.copies.read(this.mode + "-workout"),
+      ]);
+      await this.db.transaction("rw", this.library, this.drafts, async () => {
+        const number = await this.savedNumber();
+        const base = await this.library.get("journal");
+        const draft = (await this.drafts.get("current")) ?? null;
+        const newest = Math.max(library?.number ?? 0, workout?.number ?? 0);
+        if (newest <= number) {
+          // First run, or an older version of the app saved something since.
+          if (
+            library?.text !== JSON.stringify(base) ||
+            workout?.text !== JSON.stringify(draft)
+          )
+            await this.count();
+          return;
+        }
+        const journal =
+          library && library.number > number ? JSON.parse(library.text) : base;
+        let active =
+          workout && workout.number > number ? JSON.parse(workout.text) : draft;
+        // The library is copied first, so the open workout may already be finished in it.
+        if (
+          active &&
+          [...journal.history, ...(journal.trash ?? [])].some(
+            (s: Session) => s.id === active.id,
+          )
+        )
+          active = null;
+        const { active: current, ...next } = validate(
+          { ...journal, active },
+          this.mode,
+        );
+        // Keep anything logged in a different journal in the meantime.
+        if (
+          base &&
+          base.created !== next.created &&
+          (base.history.length || draft)
+        ) {
+          await this.library.put(base, "beforeRestore");
+          if (draft) await this.drafts.put(draft, "beforeRestore");
+          else await this.drafts.delete("beforeRestore");
+        }
+        await this.library.put(next, "journal");
+        if (current) await this.drafts.put(current, "current");
+        else await this.drafts.delete("current");
+        await (this.drafts as Table).put({ n: newest + 1 }, "saves");
+        restored = true;
+      });
+    } catch {
+      // The database is still the main copy. An unreadable second copy must never block it.
+      return false;
+    }
+    this.copy();
+    return restored;
+  }
   async read() {
     return this.db.transaction("r", this.library, this.drafts, async () => {
       const base = await this.library.get("journal");
@@ -457,61 +579,77 @@ export class Store {
         throw Error("The library changed. Reopen Workout and try again.");
       // add fails if another tab has already started a workout.
       await this.drafts.add(draft, "current");
+      await this.count();
     });
+    this.copy(false);
   }
   async endWorkout(revision: string, discard: boolean) {
-    return this.db.transaction("rw", this.library, this.drafts, async () => {
-      const current = await this.readDraft();
-      if (!current || current.revision !== revision)
-        throw Error(
-          "Workout changed in another tab. Reload before continuing.",
-        );
-      let done: Session | null = null;
-      if (!discard) {
-        const ended = Date.now();
-        done = session.parse({
-          ...current,
-          removed: undefined,
-          ended,
-          stopwatch: changeClock(current, "pause", ended),
-          timer: resetTimer,
-        });
-        // Append to the latest library in the same transaction as draft removal.
-        const base = await this.library.get("journal");
-        if (
-          !base ||
-          base.history.some((s) => s.id === current.id) ||
-          current.blocks.some((b) => !base.exercises.some((e) => e.id === b.id))
-        )
+    const result = await this.db.transaction(
+      "rw",
+      this.library,
+      this.drafts,
+      async () => {
+        const current = await this.readDraft();
+        if (!current || current.revision !== revision)
           throw Error(
-            "The journal changed. Export a recovery copy before continuing.",
+            "Workout changed in another tab. Reload before continuing.",
           );
-        base.history.unshift(done);
-        await this.library.put(base, "journal");
-      }
-      await this.drafts.delete("current");
-      return done;
-    });
+        let done: Session | null = null;
+        if (!discard) {
+          const ended = Date.now();
+          done = session.parse({
+            ...current,
+            removed: undefined,
+            ended,
+            stopwatch: changeClock(current, "pause", ended),
+            timer: resetTimer,
+          });
+          // Append to the latest library in the same transaction as draft removal.
+          const base = await this.library.get("journal");
+          if (
+            !base ||
+            base.history.some((s) => s.id === current.id) ||
+            current.blocks.some(
+              (b) => !base.exercises.some((e) => e.id === b.id),
+            )
+          )
+            throw Error(
+              "The journal changed. Export a recovery copy before continuing.",
+            );
+          base.history.unshift(done);
+          await this.library.put(base, "journal");
+        }
+        await this.drafts.delete("current");
+        await this.count();
+        return done;
+      },
+    );
+    this.copy();
+    return result;
   }
   async setVisible(key: Feature, show: boolean) {
     // Merge each tap with the latest preferences, without touching the active workout.
-    await this.db.transaction("rw", this.library, async () => {
+    await this.db.transaction("rw", this.library, this.drafts, async () => {
       const journal = await this.library.get("journal");
       if (!journal) throw Error("Journal unavailable");
       const hidden = { ...journal.hidden };
       if (show) delete hidden[key];
       else hidden[key] = true;
       await this.library.update("journal", { hidden });
+      await this.count();
     });
+    this.copy();
   }
   async setOption(key: keyof WorkoutOptions, value: boolean) {
-    await this.db.transaction("rw", this.library, async () => {
+    await this.db.transaction("rw", this.library, this.drafts, async () => {
       const base = await this.library.get("journal");
       if (!base) throw Error("Journal unavailable");
       await this.library.update("journal", {
         options: { ...base.options, [key]: value },
       });
+      await this.count();
     });
+    this.copy();
   }
   async beforeRestore() {
     return this.db.transaction("r", this.library, this.drafts, async () => {
@@ -545,10 +683,13 @@ export class Store {
       await this.library.put(base, "journal");
       if (active) await this.drafts.put(active, "current");
       else await this.drafts.delete("current");
+      await this.count();
     });
+    this.copy();
   }
   async writeDraft(expected: string, next: Session) {
     const valid = session.parse(next);
+    let rest = false;
     await this.db.transaction("rw", this.drafts, this.library, async () => {
       const current = await this.drafts.get("current");
       if (
@@ -559,12 +700,19 @@ export class Store {
         throw Error(
           "Workout changed in another tab. Reload to see the saved version.",
         );
-      if (valid.timer.seconds && valid.timer.seconds !== current.timer.seconds)
+      if (
+        valid.timer.seconds &&
+        valid.timer.seconds !== current.timer.seconds
+      ) {
+        rest = true;
         await this.library.update("journal", {
           restSeconds: valid.timer.seconds,
         });
+      }
       await this.drafts.put(valid, "current");
+      await this.count();
     });
+    this.copy(rest);
   }
   private get cacheKey() {
     return "mygym-pending-" + this.mode;

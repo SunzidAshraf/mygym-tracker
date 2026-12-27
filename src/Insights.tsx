@@ -3,7 +3,7 @@ import { useState, useRef, useEffect } from "react";
 import type { Journal } from "./data";
 import { visible, labels } from "./extras";
 import { dateOf } from "./calendar";
-import { exerciseSeries, heatDays, monthly } from "./reports";
+import { exerciseSeries, heatDays, monthly, months } from "./reports";
 import { displayWeight } from "./units";
 import { kg } from "./stats";
 import {
@@ -168,10 +168,11 @@ function Exercises({
 function Report({ data, today }: Input) {
   const [month, choose] = useState(today.slice(0, 7));
   const result = monthly(data.history, month, today);
-  const title = dateOf(month + "-01").toLocaleDateString("en", {
-    month: "long",
-    year: "numeric",
-  });
+  const title = (m: string) =>
+    dateOf(m + "-01").toLocaleDateString("en", {
+      month: "long",
+      year: "numeric",
+    });
   const [error, report] = useState("");
   const [names, include] = useState(false);
   const minutes = Math.round(result.duration / 60000);
@@ -223,7 +224,7 @@ function Report({ data, today }: Input) {
         34,
         accent,
       );
-      text(title, 72, 210, 82);
+      text(title(month), 72, 210, 82);
       text(result.sessions + " sessions", 72, 336, 90, accent);
       metrics.forEach(([key, v], i) => {
         const x = 72 + (i % 2) * 482,
@@ -245,7 +246,7 @@ function Report({ data, today }: Input) {
       <small>
         OUTLIFT · {data.mode === "demo" ? "DEMO" : "MONTHLY REPORT"}
       </small>
-      <h2>{title}</h2>
+      <h2>{title(month)}</h2>
       <strong>{result.sessions} sessions</strong>
       <dl>
         {metrics.map(([key, v]) => (
@@ -261,16 +262,13 @@ function Report({ data, today }: Input) {
     <>
       <label>
         Report month
-        <input
-          type="month"
-          value={month}
-          max={today.slice(0, 7)}
-          onChange={(e) => {
-            const v = e.target.value;
-            if (/^\d{4}-(0[1-9]|1[0-2])$/.test(v) && v <= today.slice(0, 7))
-              choose(v);
-          }}
-        />
+        <select value={month} onChange={(e) => choose(e.target.value)}>
+          {months(data.history, today).map((m) => (
+            <option key={m} value={m}>
+              {title(m)}
+            </option>
+          ))}
+        </select>
       </label>
       {!result.sessions ? (
         <p>No counted sessions for this month.</p>

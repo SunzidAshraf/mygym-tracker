@@ -43,6 +43,8 @@ import { Progress } from "./Progress";
 import { Workout } from "./Workout";
 import { csv } from "./session";
 import { equipment } from "./data";
+import { deviceCopies } from "./copies";
+import { matches } from "./extras";
 import "./style.css";
 
 type InstallEvent = Event & { prompt: () => Promise<void> };
@@ -147,14 +149,19 @@ function App() {
 }
 
 function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
-  const [store] = useState(() => new Store(mode));
+  const [store] = useState(() => new Store(mode, deviceCopies()));
   useEffect(() => () => store.close(), [store]);
   const [screen, go] = useState<"init" | "library" | JournalPage | Tab>("init");
   const [problem, fail] = useState("");
+  const [repaired, tellRepaired] = useState(false);
   const [copy, retain] = useState<{ key: string; raw: string }>();
   useEffect(() => {
     store
-      .recover()
+      .repair()
+      .then((restored) => {
+        if (restored) tellRepaired(true);
+        return store.recover();
+      })
       .then((pending) => {
         retain(pending ?? store.isolatedCopy());
         return store.readDraft();
@@ -203,19 +210,14 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
   const rows = (routine ? data.routines : data.exercises).filter(
     (x) =>
       x.archived === archived &&
-      (
-        x.name +
-        " " +
-        ("group" in x
-          ? x.group +
-            " " +
-            (visible(data, "search")
-              ? (x.equipment ?? equipment[x.name] ?? "")
-              : "")
-          : "")
-      )
-        .toLowerCase()
-        .includes(query.toLowerCase()),
+      matches(
+        query,
+        x.name,
+        "group" in x ? x.group : "",
+        "group" in x && visible(data, "search")
+          ? (x.equipment ?? equipment[x.name])
+          : "",
+      ),
   );
   if (visible(data, "favorites"))
     rows.sort(
@@ -261,6 +263,16 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
         }
       >
         <RestAlerts active={data.active} options={data.options} />
+        {repaired && (
+          <section className="panel" role="status">
+            <h3>Your journal is back</h3>
+            <p>
+              The last save was interrupted, so Outlift brought your journal
+              back from its second copy. Check your latest workout.
+            </p>
+            <button onClick={() => tellRepaired(false)}>OK</button>
+          </section>
+        )}
         {copy && (
           <section className="panel" role="alert">
             <h3>Recovery copy needs review</h3>
@@ -596,7 +608,7 @@ function Preferences({
           <ArrowLeft />
         </button>
         <div>
-          <small>OUTLIFT 3.0</small>
+          <small>OUTLIFT 3.0.1</small>
           <h2>Settings</h2>
         </div>
       </header>
