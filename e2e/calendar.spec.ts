@@ -66,7 +66,11 @@ test("filter history, edit a set, compare and cancel then confirm deletion", asy
   await click("Compare with previous session");
   await expect(p.getByText("40 kg × 10")).toBeVisible();
   await expect(p.getByText("52.5 kg × 10")).toBeVisible();
-  await p.screenshot({ path: "docs/history.png", fullPage: true });
+  await p.screenshot({
+    path: "docs/history.png",
+    fullPage: true,
+    style: "main.withNav{position:relative}nav.bottom{position:absolute}",
+  });
   p.once("dialog", (d) => d.dismiss());
   await click("Delete workout");
   await expect(p.getByText("Second workout")).toBeVisible();

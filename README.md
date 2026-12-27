@@ -21,6 +21,8 @@ All 13 additions have their own switches under **Home → Customize Home** or **
 | Progress → Training | Explore the last 53 weeks in the activity heatmap. Exercise analytics shows session volume for weighted movements, reps for assisted or bodyweight exercises, and minutes for cardio. Choose a month for a local report. Download a PNG or use Print / Save PDF where supported. Including exercise and muscle names is optional. |
 | Show or hide sections → Arrange Home | Drag cards and journals or use arrows. Today stays first. Reset order restores the original layout. |
 
+<img src="docs/heatmap.png" width="240" alt="Activity heatmap of the last weeks, with sample data"> <img src="docs/report.png" width="240" alt="Monthly report with sessions, training time, records and volume, with sample data">
+
 Deleted sessions are excluded from History, totals, CSV, streaks and records. They remain in JSON backups until purged. Hiding Recycle bin does not disable recovery storage. Previously exported files and the separate before-restore copy are unaffected by purging. Recovery cannot recreate entries permanently deleted before version 3.0.
 
 Repeat keeps exercise order and superset links, without copying notes, completion or elapsed time. Templates preserve varied set values, types and units. They omit notes and superset links. Changing a routine target replaces its saved rows. Archived or retyped exercises must be restored before reuse. Automatic exercise rest depends on the auto-start option and works in Focus too.
@@ -144,7 +146,7 @@ The second copy needs a browser with private files. Without them, for example in
 
 ## How I used AI
 
-I specified the workflows, calculation rules and acceptance criteria. Codex generated the first implementation, tests, illustration and documentation. I asked Codex to implement the calculations after defining their acceptance examples. The formulas, sources and trade-offs are in [LEARNING.md](LEARNING.md).
+I specified the workflows, calculation rules and acceptance criteria. Codex generated the first implementation, tests, illustration and documentation. I asked Codex to implement the calculations after defining their acceptance examples. Claude Code tested version 3.0 and wrote the fixes in 3.0.1. The formulas, sources and trade-offs are in [LEARNING.md](LEARNING.md).
 
 ## Licence
 
