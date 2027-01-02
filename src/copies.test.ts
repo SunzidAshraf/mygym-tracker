@@ -127,3 +127,24 @@ test("entries made in a new journal are kept when the old one returns", async ()
   expect((await store!.read()).created).toBe(old.created);
   expect((await store!.beforeRestore())?.history).toHaveLength(1);
 });
+test("a transient file error retries the newest preferences without another tap", async () => {
+  await open();
+  store!.close();
+  let failed = false;
+  store = new Store("personal", {
+    ...copies,
+    async write(name, copy) {
+      if (!failed) {
+        failed = true;
+        throw Error("File temporarily locked");
+      }
+      await copies.write(name, copy);
+    },
+  });
+  await store.setVisible("calculator", false);
+  await store.copied();
+  expect(failed).toBe(true);
+  await wipe();
+  const recovered = await open();
+  expect((await recovered.store.read()).hidden.calculator).toBe(true);
+});

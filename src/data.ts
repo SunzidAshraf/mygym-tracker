@@ -462,9 +462,14 @@ export class Store {
     this.copyWanted = true;
     this.copying ??= this.writeCopies()
       .catch(() => {})
-      .finally(() => (this.copying = undefined));
+      .finally(() => {
+        this.copying = undefined;
+        // A newer edit may have arrived while the last write was failing.
+        if (this.copyWanted) this.copy(false);
+      });
   }
   private async writeCopies() {
+    let retried = false;
     while (this.copyWanted) {
       this.copyWanted = false;
       const library = this.libraryChanged;
@@ -489,10 +494,15 @@ export class Store {
           number: now.number,
           text: JSON.stringify(now.draft),
         });
-      } catch (e) {
-        // Include the library again next time, then let the next save retry.
+        retried = false;
+      } catch {
         this.libraryChanged ||= library;
-        throw e;
+        // Retry a temporary file lock once, reading the latest database state.
+        // Persistent storage failures must never start an endless retry loop.
+        if (retried) return;
+        retried = true;
+        this.copyWanted = true;
+        await new Promise((resolve) => setTimeout(resolve, 50));
       }
     }
   }
