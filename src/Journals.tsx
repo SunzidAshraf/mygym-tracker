@@ -102,6 +102,7 @@ export function JournalWidgets({
 const groups = [
   ["Home widgets", journalKeys],
   ["Home overview", ["week", "stats", "recent", "records", "arrange"]],
+  ["Personal records", ["myRecords", "levels", "calculator", "strengthWidget"]],
   ["Progress tools", ["heatmap", "analytics", "reports"]],
   ["Workout", ["tools", "focus", "notes", "replace", "drag"]],
   ["Exercises", ["favorites", "search", "exerciseRest"]],

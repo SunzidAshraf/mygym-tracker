@@ -140,7 +140,17 @@ The workflow checks pushes and pull requests. To publish a reviewed revision, ru
 
 Keep exports outside the repository. JSON backups are readable plaintext. Git ignores CSV, backups and JSON except required project configuration. Check staged files before committing. Applications on the same origin can access browser storage, including other projects under the same Pages host. Use an isolated trusted origin for personal records.
 
+## Strength in Progress → PRs
+
+My Records keeps the existing records and timeline. Strength Levels compares each lift’s all-time best against the latest recorded body weight. Expand a lift’s session bests for its chart. Use Choose barbell exercises for custom names. The calculator uses temporary values and never writes workouts. Show or hide sections controls all three views and the optional Home widget.
+
+These are [Jeff Nippard’s men’s reference ranges](https://jeffnippard.com/blogs/news/how-strong-should-you-be-noob-to-freak-1). Outlift fills the gap after the introductory range with Beginner and uses the shared Beginner target as the start of Intermediate. The last band requires strictly exceeding the Elite ceiling. Benchmarks cap the reference weight at 250 lb. The displayed ratio uses actual body weight.
+
 ## Known limits
+
+- Strength comparisons cannot check technique, age or the accuracy of a custom exercise mapping. Changes in body weight can change a level without a new workout. Logged singles and estimates are labeled separately. Use total barbell weight including the bar once.
+- Older versions may reject backups containing the new optional exercise mappings and visibility preferences. Restore with the updated app.
+
 
 The second copy needs a browser with private files. Without them, for example in some private windows, only the database and your exports hold the journal. Android writes the names of new files to disk after about 35 seconds, so the protection starts half a minute after this version is first opened. The second copy does not replace a JSON backup, because clearing site data also removes it. The browser can deny persistent storage. Clearing site data removes local copies. Export before switching devices, browsers or hosts. Use one workout tab at a time. The timer follows the device clock and has no background alarm. Physical Android testing is pending. Estimates use Epley for 2–12 reps. Journal dates use the device time zone. The screenshots use isolated test data.
 

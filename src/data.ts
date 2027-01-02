@@ -77,6 +77,14 @@ const schema = z
     donations: z
       .array(z.iso.date())
       .refine((d) => new Set(d).size === d.length),
+    strengthWidget: z.boolean().optional(),
+    liftMap: z
+      .strictObject({
+        Squat: id.nullable().optional(),
+        "Bench Press": id.nullable().optional(),
+        Deadlift: id.nullable().optional(),
+      })
+      .optional(),
     hidden: z.partialRecord(z.enum(features), z.literal(true)),
     options: z.strictObject({
       autoRest: z.boolean(),
@@ -106,6 +114,17 @@ const schema = z
   })
   .superRefine((data, ctx) => {
     const ids = new Set(data.exercises.map((e) => e.id));
+    const mapped = Object.values(data.liftMap ?? {}).filter(
+      (id) => id !== null,
+    );
+    if (
+      mapped.some((id) => !ids.has(id)) ||
+      new Set(mapped).size !== mapped.length
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "Invalid strength exercise mapping",
+      });
     const plans = [
       ...data.calendar.rules.map((r) => r.plan),
       ...Object.values(data.calendar.overrides),
@@ -635,7 +654,10 @@ export class Store {
       const hidden = { ...journal.hidden };
       if (show) delete hidden[key];
       else hidden[key] = true;
-      await this.library.update("journal", { hidden });
+      await this.library.update(
+        "journal",
+        key === "strengthWidget" ? { strengthWidget: show } : { hidden },
+      );
       await this.count();
     });
     this.copy();

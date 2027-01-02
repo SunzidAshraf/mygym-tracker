@@ -12,6 +12,10 @@ export const journalOrder = ["runs", "sports", "blood"] as const;
 export const features = [
   "arrange",
   "heatmap",
+  "myRecords",
+  "levels",
+  "calculator",
+  "strengthWidget",
   "analytics",
   "reports",
   "favorites",
@@ -42,6 +46,10 @@ export type JournalPage = "runs" | "sports" | "blood";
 export const labels: Record<Feature, string> = {
   arrange: "Arrange Home",
   heatmap: "Activity heatmap",
+  myRecords: "My Records",
+  levels: "Strength Levels",
+  calculator: "1RM Calculator",
+  strengthWidget: "Strength Levels on Home",
   analytics: "Exercise analytics",
   reports: "Monthly reports",
   favorites: "Favorite exercises",
@@ -76,6 +84,7 @@ export function matches(query: string, ...fields: (string | undefined)[]) {
     .every((word) => text.includes(word));
 }
 export function visible(data: Journal, key: Feature) {
+  if (key === "strengthWidget") return !!data.strengthWidget;
   return !data.hidden[key];
 }
 // Convert the old date-based choices once, preserving what is currently visible.

@@ -1,3 +1,5 @@
+import { Strength } from "./StrengthPanel";
+import { labels, visible } from "./extras";
 import { Insights } from "./Insights";
 import { toKg, displayWeight, loadKg } from "./units";
 import { totals } from "./stats";
@@ -234,6 +236,12 @@ export function Progress({ data, store }: Props) {
   const today = useToday();
   const [range, select] = useState<RangeName>("Month");
   const [tab, view] = useState("Training");
+  const tools = (["myRecords", "levels", "calculator"] as const).filter((k) =>
+    visible(data, k),
+  );
+  const [choice, change] = useState<(typeof tools)[number]>("myRecords");
+  const tool = tools.includes(choice) ? choice : tools[0];
+  const prs = tab === "PRs" && !!tool;
   const [id, pick] = useState("");
   const [measure, metric] = useState<"volume" | "reps" | "sets">("volume");
   const [estimate, setEstimate] = useState(false);
@@ -286,30 +294,58 @@ export function Progress({ data, store }: Props) {
       <small>OUTLIFT</small>
       <h2>Progress</h2>
       <nav>
-        {["Training", "PRs", "Body weight"].map((t) => (
-          <button
-            className={tab === t ? "active" : ""}
-            key={t}
-            onClick={() => view(t)}
-          >
-            {t}
-          </button>
-        ))}
+        {["Training", ...(tools.length ? ["PRs"] : []), "Body weight"].map(
+          (t) => (
+            <button
+              className={tab === t ? "active" : ""}
+              key={t}
+              onClick={() => view(t)}
+            >
+              {t}
+            </button>
+          ),
+        )}
       </nav>
-      <div className="range">
-        {ranges.map((r) => (
-          <button key={r} aria-pressed={r === range} onClick={() => select(r)}>
-            {r === "All" ? "All time" : r}
-          </button>
-        ))}
-      </div>
-      <em>
-        {from ? dateOf(from).toLocaleDateString() : "First entry"} –{" "}
-        {dateOf(today).toLocaleDateString()}
-      </em>
+      {prs && tools.length > 1 && (
+        <div className="range strengthTabs">
+          {tools.map((k) => (
+            <button key={k} aria-pressed={tool === k} onClick={() => change(k)}>
+              {k === "calculator" ? "Calculator" : labels[k]}
+            </button>
+          ))}
+        </div>
+      )}
+      {(!prs || tool === "myRecords") && (
+        <>
+          <div className="range">
+            {ranges.map((r) => (
+              <button
+                key={r}
+                aria-pressed={r === range}
+                onClick={() => select(r)}
+              >
+                {r === "All" ? "All time" : r}
+              </button>
+            ))}
+          </div>
+          <em>
+            {from ? dateOf(from).toLocaleDateString() : "First entry"} –{" "}
+            {dateOf(today).toLocaleDateString()}
+          </em>
+        </>
+      )}
       {tab === "Body weight" ? (
         <Weight data={data} store={store} from={from} today={today} />
-      ) : tab === "PRs" ? (
+      ) : prs && tool !== "myRecords" ? (
+        <Strength
+          key={tool}
+          calculator={tool === "calculator"}
+          data={data}
+          today={today}
+          store={store}
+          Plot={Plot}
+        />
+      ) : prs ? (
         <div className="cards charts">
           <Records history={data.history} from={from} today={today} />
         </div>

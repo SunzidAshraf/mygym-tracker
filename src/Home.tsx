@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { StrengthWidget } from "./StrengthPanel";
 import { homeOrder } from "./extras";
 import { JournalWidgets } from "./Journals";
 import { visible, type JournalPage } from "./extras";
@@ -347,6 +348,9 @@ export function Home({
                     ))}
                 </section>
               </>
+            )}
+            {card === "records" && visible(data, "strengthWidget") && (
+              <StrengthWidget data={data} today={today} />
             )}
             {card === "records" && visible(data, "records") && (
               <div className="panel latest">
