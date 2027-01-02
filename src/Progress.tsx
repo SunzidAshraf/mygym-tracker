@@ -4,7 +4,7 @@ import { labels, visible } from "./extras";
 import { Insights } from "./Insights";
 import { toKg, displayWeight, loadKg } from "./units";
 import { totals } from "./stats";
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Metrics, Records } from "./Metrics";
 import { estimatedMax } from "./calculations";
@@ -20,18 +20,63 @@ import { dateOf, offset } from "./calendar";
 import { useToday } from "./Home";
 
 type Point = readonly [string, number];
-function Plot({ points, units }: { points: Point[]; units: string }) {
+const Plot = memo(function Plot({
+  points,
+  units,
+}: {
+  points: Point[];
+  units: string;
+}) {
   const [focus, inspect] = useState<number | null>(null);
   const [expanded, expand] = useState(false);
   const [limit, show] = useState(100);
+  // Scrubbing only moves the cursor. Build the static SVG once per series.
+  const { values, coords, trace } = useMemo(() => {
+    const values = points.map((p) => p[1]);
+    const min = values.reduce((a, b) => Math.min(a, b), Infinity);
+    const max = values.reduce((a, b) => Math.max(a, b), -Infinity);
+    const coords = values.map((v, i) => [
+      values.length === 1 ? 150 : 8 + (i * 284) / (values.length - 1),
+      max === min ? 54 : 96 - (84 * (v - min)) / (max - min),
+    ]);
+    const path = coords.map((p) => p.join(",")).join(" ");
+    const trace = coords.length ? (
+      <>
+        <polygon
+          fill="currentColor"
+          opacity=".1"
+          points={
+            coords[0][0] + ",106 " + path + " " + coords.at(-1)![0] + ",106"
+          }
+        />
+        <polyline
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          points={path}
+        />
+        {coords.map(([x, y], i) =>
+          // Keep the complete polyline, but avoid thousands of overlapping markers.
+          i % Math.ceil(coords.length / 120) !== 0 &&
+          i !== coords.length - 1 ? null : (
+            <circle
+              key={i}
+              cx={x}
+              cy={y}
+              r={coords.length > 60 ? 1 : 3.2}
+              fill="currentColor"
+            >
+              <title>
+                {points[i][0]} · {values[i]} {units}
+              </title>
+            </circle>
+          ),
+        )}
+      </>
+    ) : null;
+    return { values, coords, trace };
+  }, [points, units]);
   if (!points.length) return <p>No entries in this range.</p>;
-  const values = points.map((p) => p[1]);
-  const min = Math.min(...values),
-    max = Math.max(...values);
-  const coords = values.map((v, i) => [
-    values.length === 1 ? 150 : 8 + (i * 284) / (values.length - 1),
-    max === min ? 54 : 96 - (84 * (v - min)) / (max - min),
-  ]);
   const index =
     focus === null ? points.length - 1 : Math.min(focus, points.length - 1);
   const [day, value] = points[index];
@@ -101,36 +146,7 @@ function Plot({ points, units }: { points: Point[]; units: string }) {
             strokeDasharray="3 5"
           />
         ))}
-        <polygon
-          fill="currentColor"
-          opacity=".1"
-          points={[[coords[0][0], 106], ...coords, [coords.at(-1)![0], 106]]
-            .map((p) => p.join(","))
-            .join(" ")}
-        />
-        <polyline
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.2"
-          points={coords.map((p) => p.join(",")).join(" ")}
-        />
-        {coords.map(([x, y], i) =>
-          // Keep the complete polyline, but avoid thousands of overlapping markers.
-          i % Math.ceil(coords.length / 120) !== 0 &&
-          i !== coords.length - 1 ? null : (
-            <circle
-              key={i}
-              cx={x}
-              cy={y}
-              r={coords.length > 60 ? 1 : 3.2}
-              fill="currentColor"
-            >
-              <title>
-                {points[i][0]} · {values[i]} {units}
-              </title>
-            </circle>
-          ),
-        )}
+        {trace}
         <line
           x1={coords[index][0]}
           x2={coords[index][0]}
@@ -170,7 +186,7 @@ function Plot({ points, units }: { points: Point[]; units: string }) {
       </details>
     </>
   );
-}
+});
 function MuscleChart({ groups }: { groups: Point[] }) {
   const total = groups.reduce((sum, row) => sum + row[1], 0);
   if (!total) return null;
@@ -215,7 +231,7 @@ function MuscleChart({ groups }: { groups: Point[] }) {
     </div>
   );
 }
-function Bars({ items }: { items: Point[] }) {
+const Bars = memo(function Bars({ items }: { items: Point[] }) {
   const max = Math.max(1, ...items.map((p) => p[1]));
   if (!items.length) return <p>No work sets in this range.</p>;
   return (
@@ -231,7 +247,7 @@ function Bars({ items }: { items: Point[] }) {
       ))}
     </div>
   );
-}
+});
 type Props = { data: Journal; store: Store };
 export function Progress({ data, store }: Props) {
   const today = useToday();
@@ -247,49 +263,96 @@ export function Progress({ data, store }: Props) {
   const [measure, metric] = useState<"volume" | "reps" | "sets">("volume");
   const [estimate, setEstimate] = useState(false);
   const [unit, group] = useState<"Week" | "Month">("Week");
-  const rows = activity(data.history, range, today);
-  const sets = rows.flatMap((r) => r.sets.map((s) => ({ ...s, day: r.day })));
   const [sport, chooseSport] = useState("");
-  const cardio = sets.filter((s) => s.block.kind === "Cardio");
-  const sports = [...new Set(cardio.map((s) => s.block.name))];
-  const selected = sports.includes(sport) ? sport : "";
-  const cardioPoints = cardio
-    .filter((s) => !selected || s.block.name === selected)
-    .map((s) => [s.day, Number(s.entry.first.replace(",", "."))] as const);
-  const gymRows = rows.filter((r) =>
-    r.sets.some((s) => s.block.kind !== "Cardio"),
-  );
-  const muscles = sets.filter((s) => s.block.kind !== "Cardio");
-  const weighted = sets.filter((s) => s.block.kind === "Weighted");
-  const names = new Map(weighted.map((s) => [s.block.id, s.block.name]));
-  const current = names.has(id) ? id : weighted[0]?.block.id;
-  const points = weighted
-    .filter((s) => s.block.id === current)
-    .flatMap((s): Point[] => {
-      const load = loadKg(s.entry);
-      const value = estimate
-        ? estimatedMax(load, Number(s.entry.second))
-        : load;
-      return value === null ? [] : [[s.day, displayWeight(value, data.unit)]];
-    });
-  const groups = [...new Set(muscles.map((s) => s.block.group))]
-    .map(
-      (name) =>
-        [name, muscles.filter((s) => s.block.group === name).length] as const,
-    )
-    .sort((a, b) => b[1] - a[1]);
-  const counts = new Map(groupRows(rows, unit));
+  const training = tab !== "Body weight" && !prs;
   const from = periodStart(range, today);
-  const periods: Point[] = [];
-  for (
-    let key = periodStart(unit, from || rows[0]?.day || today);
-    key <= today;
-  ) {
-    const label = unit === "Week" ? key : key.slice(0, 7);
-    periods.push([label, counts.get(label) ?? 0]);
-    key =
-      unit === "Week" ? offset(key, 7) : offset(key, 32).slice(0, 7) + "-01";
-  }
+  const { rows, sessions, cardio, sports, gymRows, names, weighted, groups } =
+    useMemo(() => {
+      const rows = training ? activity(data.history, range, today) : [];
+      const sessions = rows.map((r) => r.session);
+      const gymRows = rows.filter((r) =>
+        r.sets.some((s) => s.block.kind !== "Cardio"),
+      );
+      const muscleCounts = new Map<string, number>();
+      const sets = rows.flatMap((r) =>
+        r.sets.map((s) => ({ ...s, day: r.day })),
+      );
+      const cardio = sets.filter((s) => s.block.kind === "Cardio");
+      const sports = [...new Set(cardio.map((s) => s.block.name))];
+      const weighted = sets.filter((s) => s.block.kind === "Weighted");
+      const names = new Map(weighted.map((s) => [s.block.id, s.block.name]));
+      for (const { block } of sets)
+        if (block.kind !== "Cardio")
+          muscleCounts.set(
+            block.group,
+            (muscleCounts.get(block.group) ?? 0) + 1,
+          );
+      const groups = [...muscleCounts].sort((a, b) => b[1] - a[1]);
+      return {
+        rows,
+        sessions,
+        cardio,
+        sports,
+        gymRows,
+        names,
+        weighted,
+        groups,
+      };
+    }, [training, data.history, range, today]);
+  const selected = sports.includes(sport) ? sport : "";
+  const cardioPoints = useMemo(
+    () =>
+      cardio
+        .filter((s) => !selected || s.block.name === selected)
+        .map((s) => [s.day, Number(s.entry.first.replace(",", "."))] as const),
+    [cardio, selected],
+  );
+  const current = names.has(id) ? id : weighted[0]?.block.id;
+  const sessionStats = useMemo(
+    () => gymRows.map((r) => ({ day: r.day, summary: totals([r.session]) })),
+    [gymRows],
+  );
+  const trend = useMemo(
+    () =>
+      sessionStats.map(({ day, summary }): Point => [
+        day,
+        measure === "volume"
+          ? displayWeight(summary.volume, data.unit)
+          : summary[measure],
+      ]),
+    [measure, sessionStats, data.unit],
+  );
+  const points = useMemo(
+    () =>
+      weighted
+        .filter((s) => s.block.id === current)
+        .flatMap((s): Point[] => {
+          const load = loadKg(s.entry);
+          const value = estimate
+            ? estimatedMax(load, Number(s.entry.second))
+            : load;
+          return value === null
+            ? []
+            : [[s.day, displayWeight(value, data.unit)]];
+        }),
+    [weighted, current, estimate, data.unit],
+  );
+  const periods = useMemo(() => {
+    if (!rows.length) return [];
+    const counts = new Map(groupRows(rows, unit));
+
+    const periods: Point[] = [];
+    for (
+      let key = periodStart(unit, from || rows[0]?.day || today);
+      key <= today;
+    ) {
+      const label = unit === "Week" ? key : key.slice(0, 7);
+      periods.push([label, counts.get(label) ?? 0]);
+      key =
+        unit === "Week" ? offset(key, 7) : offset(key, 32).slice(0, 7) + "-01";
+    }
+    return periods.reverse();
+  }, [rows, unit, from, today]);
   return (
     <>
       <small>OUTLIFT</small>
@@ -353,7 +416,7 @@ export function Progress({ data, store }: Props) {
       ) : (
         <>
           <div className="cards charts">
-            <Metrics sessions={rows.map((r) => r.session)} />
+            <Metrics sessions={sessions} />
             {available(data) && visible(data, "steps") && (
               <Steps data={data} store={store} today={today} from={from} />
             )}
@@ -397,15 +460,7 @@ export function Progress({ data, store }: Props) {
                 <Plot
                   key={range + measure + rows.length}
                   units={measure === "volume" ? data.unit : measure}
-                  points={gymRows.map((r) => {
-                    const value = totals([r.session])[measure];
-                    return [
-                      r.day,
-                      measure === "volume"
-                        ? displayWeight(value, data.unit)
-                        : value,
-                    ];
-                  })}
+                  points={trend}
                 />
               </section>
             )}
@@ -422,7 +477,7 @@ export function Progress({ data, store }: Props) {
                 </select>
               </div>
               {rows.length ? (
-                <Bars items={periods.reverse()} />
+                <Bars items={periods} />
               ) : (
                 <p>Finish a workout with a work set to see your activity.</p>
               )}

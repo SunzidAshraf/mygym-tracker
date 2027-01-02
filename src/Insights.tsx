@@ -1,6 +1,6 @@
 import { download as saveFile, android, motion } from "./steps";
 import { createPortal } from "react-dom";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import type { Journal } from "./data";
 import { visible, labels } from "./extras";
 import { dateOf } from "./calendar";
@@ -73,7 +73,10 @@ export function Insights({
   );
 }
 function Heatmap({ data, today }: Input) {
-  const days = heatDays(data.history, today);
+  const days = useMemo(
+    () => heatDays(data.history, today),
+    [data.history, today],
+  );
   const [selected, pick] = useState(today);
   const detail = days.find((x) => x.day === selected) ?? days.at(-1)!;
   const scroller = useRef<HTMLDivElement>(null);
@@ -123,7 +126,10 @@ function Exercises({
   from,
   Plot,
 }: Input & { from: string; Plot: Chart }) {
-  const groups = exerciseSeries(data.history, today, from);
+  const groups = useMemo(
+    () => exerciseSeries(data.history, today, from),
+    [data.history, today, from],
+  );
   const [id, pick] = useState("");
   const key = groups.has(id) ? id : [...groups.keys()][0];
   const group = groups.get(key);
@@ -168,7 +174,14 @@ function Exercises({
 }
 function Report({ data, today }: Input) {
   const [month, choose] = useState(today.slice(0, 7));
-  const result = monthly(data.history, month, today);
+  const result = useMemo(
+    () => monthly(data.history, month, today),
+    [data.history, month, today],
+  );
+  const options = useMemo(
+    () => months(data.history, today),
+    [data.history, today],
+  );
   const title = (m: string) =>
     dateOf(m + "-01").toLocaleDateString("en", {
       month: "long",
@@ -264,7 +277,7 @@ function Report({ data, today }: Input) {
       <label>
         Report month
         <select value={month} onChange={(e) => choose(e.target.value)}>
-          {months(data.history, today).map((m) => (
+          {options.map((m) => (
             <option key={m} value={m}>
               {title(m)}
             </option>

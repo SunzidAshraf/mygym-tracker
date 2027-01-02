@@ -1,5 +1,5 @@
 import { visible } from "./extras";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { ArrowLeft, ChevronRight, Trash2 } from "lucide-react";
 import type { Journal, Store } from "./data";
 import { localDate } from "./calendar";
@@ -24,11 +24,12 @@ type Props = {
   resume: () => void;
   guard: (value: boolean) => void;
 };
-const date = (s: Session) =>
-  new Date(s.started).toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+const formatter = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+const date = (s: Session) => formatter.format(s.started);
+const batch = 36;
 export function History({ data, store, back, guard, resume }: Props) {
   const [bin, setBin] = useState(false);
   const [copy, repeat] = useState<Session>();
@@ -43,9 +44,17 @@ export function History({ data, store, back, guard, resume }: Props) {
   }, [!!draft, !!copy, guard]);
   const [error, report] = useState("");
   const [busy, lock] = useState(false);
-  const list = [...data.history].sort((a, b) => b.started - a.started);
-  const rows = list.filter(
-    (s) => !filter || localDate(new Date(s.started)) === filter,
+  const [limit, show] = useState(batch);
+  const list = useMemo(
+    () => [...data.history].sort((a, b) => b.started - a.started),
+    [data.history],
+  );
+  const rows = useMemo(
+    () =>
+      filter
+        ? list.filter((s) => localDate(new Date(s.started)) === filter)
+        : list,
+    [list, filter],
   );
   const index = list.findIndex((s) => s.id === selected);
   const current = draft?.s ?? list[index];
@@ -213,7 +222,10 @@ export function History({ data, store, back, guard, resume }: Props) {
             <input
               type="date"
               value={filter}
-              onChange={(e) => search(e.target.value)}
+              onChange={(e) => {
+                show(batch);
+                search(e.target.value);
+              }}
             />
           </label>
           {filter && <button onClick={() => search("")}>Clear date</button>}
@@ -257,7 +269,7 @@ export function History({ data, store, back, guard, resume }: Props) {
             </details>
           )}
           <div className="cards">
-            {rows.map((s) => (
+            {rows.slice(0, limit).map((s) => (
               <button
                 className="row"
                 key={s.id}
@@ -277,6 +289,11 @@ export function History({ data, store, back, guard, resume }: Props) {
               </button>
             ))}
           </div>
+          {rows.length > limit && (
+            <button onClick={() => show(limit + batch)}>
+              More workouts · {rows.length - limit} remaining
+            </button>
+          )}
         </>
       ) : (
         <fieldset className="logger" disabled={busy}>

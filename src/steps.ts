@@ -16,7 +16,7 @@ export type Motion = {
 };
 export type Mode = "count" | "gps" | "stop";
 export const motion = registerPlugin<{
-  read(): Promise<Motion>;
+  read(options?: { day: string }): Promise<Motion>;
   notices(): Promise<void>;
   rest(o: {
     deadline: number;

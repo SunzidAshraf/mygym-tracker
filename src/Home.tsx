@@ -6,7 +6,8 @@ import { JournalWidgets } from "./Journals";
 import { visible, type JournalPage } from "./extras";
 import { Logo, DumbbellArt } from "./Brand";
 import { useState, useEffect, useMemo } from "react";
-import { personalBests, scheduledStreak } from "./stats";
+import { journalRecords } from "./Metrics";
+import { scheduledStreak } from "./stats";
 import { Timeline } from "./Metrics";
 import { backupDue } from "./calculations";
 import {
@@ -114,8 +115,11 @@ export function Home({
   const gym = rows.filter((r) => !r.session.outdoor);
   const run = scheduledStreak(data, new Set(gym.map((r) => r.day)), today);
   const latest = useMemo(
-    () => personalBests(data.history).timeline.slice(0, 3),
-    [data.history],
+    () =>
+      visible(data, "records")
+        ? journalRecords(data.history).timeline.slice(0, 3)
+        : [],
+    [data.history, data.hidden],
   );
   const [now, refresh] = useState(Date.now);
   useEffect(() => {

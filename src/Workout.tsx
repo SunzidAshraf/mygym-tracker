@@ -279,14 +279,33 @@ function Clock({
   }
   const [now, tick] = useState(Date.now);
   useEffect(() => {
-    const refresh = () => tick(Date.now());
-    const handle = setInterval(refresh, 250);
+    // Both labels show whole seconds. Sleep until the next visible change.
+    let handle: number | undefined;
+    function refresh() {
+      clearTimeout(handle);
+      if (document.hidden) return;
+      const time = Date.now();
+      tick(time);
+      const remaining = (s.timer.deadline ?? 0) - time;
+      const rest = remaining > 0 ? ((remaining - 1) % 1000) + 1 : Infinity;
+      const elapsed =
+        control && !paused ? 1000 - (workoutMs(s, time) % 1000) : Infinity;
+      const next = Math.min(rest, elapsed);
+      if (Number.isFinite(next)) handle = window.setTimeout(refresh, next);
+    }
+    refresh();
     document.addEventListener("visibilitychange", refresh);
     return () => {
-      clearInterval(handle);
+      clearTimeout(handle);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, []);
+  }, [
+    s.timer.deadline,
+    s.started,
+    s.stopwatch?.since,
+    s.stopwatch?.elapsed,
+    !!control,
+  ]);
   const { deadline, left, seconds = 90 } = s.timer;
   const total = (s.timer.exerciseSeconds ?? seconds) * 1000;
 
@@ -489,11 +508,19 @@ function Logger({
   const failed = useRef(false);
   const previousSets = useMemo(() => {
     const index = new Map<string, ReturnType<typeof lastSets>>();
-    for (const exercise of data.exercises) {
-      index.set(exercise.id + exercise.kind, lastSets(data.history, exercise));
-    }
-    return index;
-  }, [data.history, data.exercises]);
+    // Only look up exercises actually shown, even with a very large library.
+    return (b: Block) => {
+      const key = b.id + b.kind + (b.target ? "work" : "all");
+      if (!index.has(key)) {
+        const sets = lastSets(data.history, b);
+        index.set(
+          key,
+          b.target ? sets.filter((row) => row.type === "Work") : sets,
+        );
+      }
+      return index.get(key)!;
+    };
+  }, [data.history]);
 
   function edit(action: (draft: Session) => void) {
     const previous = latest.current;
@@ -611,13 +638,22 @@ function Logger({
     visible(data, "exerciseRest")
       ? data.exercises.find((e) => e.id === id)?.rest
       : undefined;
-  const available = data.exercises.filter(
-    (e) => !e.archived && !s.blocks.some((b) => b.id === e.id),
-  );
-  if (visible(data, "favorites"))
-    available.sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite));
-  const choices = available.filter((e) =>
-    matches(query, e.name, e.group, e.equipment ?? equipment[e.name]),
+  const blockIds = s.blocks.map((b) => b.id).join(",");
+  const available = useMemo(() => {
+    const used = new Set(blockIds.split(","));
+    const items = data.exercises.filter((e) => !e.archived && !used.has(e.id));
+    if (visible(data, "favorites"))
+      items.sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite));
+    return items;
+  }, [blockIds, data.exercises, data.hidden]);
+  const choices = useMemo(
+    () =>
+      query
+        ? available.filter((e) =>
+            matches(query, e.name, e.group, e.equipment ?? equipment[e.name]),
+          )
+        : available,
+    [available, query],
   );
   return (
     <fieldset data-sort-list disabled={busy} className="logger">
@@ -917,9 +953,7 @@ function Logger({
               <SetRows
                 weightStep={data.weightStep}
                 block={b}
-                previous={(
-                  previousSets.get(b.id + b.kind) ?? lastSets(data.history, b)
-                ).filter((row) => !b.target || row.type === "Work")}
+                previous={previousSets(b)}
                 change={(fn) =>
                   edit((d) =>
                     updateBlock(

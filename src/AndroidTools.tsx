@@ -124,7 +124,7 @@ export function UpdateCheck() {
   }
   return (
     <details>
-      <summary>Android updates · 4.0 Beta 2</summary>
+      <summary>Android updates · 4.0 Beta 3</summary>
       <p>
         Check public GitHub releases, including betas. No journal data is sent.
       </p>
@@ -149,7 +149,7 @@ export function UpdateCheck() {
 export function newer(tag: string) {
   const [, major, minor, patch, beta] =
     tag.match(/^v(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$/) ?? [];
-  const installed = [4, 0, 0, 2];
+  const installed = [4, 0, 0, 3];
   const found = [+major, +minor, +patch, beta === undefined ? Infinity : +beta];
   const i = found.findIndex((n, k) => n !== installed[k]);
   return i >= 0 && found[i] > installed[i];

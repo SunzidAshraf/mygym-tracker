@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { localDate } from "./calendar";
 import { Footprints } from "lucide-react";
 import type { Journal, Store } from "./data";
@@ -50,7 +50,7 @@ export function Steps({
     async function refresh() {
       if (document.hidden) return;
       try {
-        const result = await motion.read();
+        const result = await motion.read(compact ? { day: today } : undefined);
         if (!gone) update(result);
       } catch {
         if (!gone) say("Could not read the phone counter.");
@@ -64,14 +64,26 @@ export function Steps({
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [phone?.running]);
-  const walks = Object.values({ ...data.walks, ...phone?.walks })
-    .filter((w) => {
-      const day = localDate(new Date(w.start));
-      return day >= from && day <= today;
-    })
-    .sort((a, b) => b.start - a.start);
-  const days = combine(data.stepDays, phone?.days);
+  }, [!!phone?.running, compact, today]);
+  const [showWalks, expandWalks] = useState(false);
+  const [showDays, expandDays] = useState(false);
+  const walks = useMemo(
+    () =>
+      compact
+        ? []
+        : Object.values({ ...data.walks, ...phone?.walks })
+            .filter((w) => {
+              const day = localDate(new Date(w.start));
+              return day >= from && day <= today;
+            })
+            .sort((a, b) => b.start - a.start),
+    [data.walks, phone?.walks, today, from, compact],
+  );
+  const days = useMemo(() => {
+    if (!compact) return combine(data.stepDays, phone?.days);
+    const saved = data.stepDays?.[today];
+    return combine(saved ? { [today]: saved } : {}, phone?.days);
+  }, [data.stepDays, phone?.days, compact, today]);
   const steps = days[today]?.steps ?? 0,
     target = data.stepGoal ?? 10000;
   const entries = Object.entries(days)
@@ -99,7 +111,7 @@ export function Steps({
         requiresRunning: phone?.running && mode !== "stop",
       });
       await new Promise((resolve) => setTimeout(resolve, 300));
-      update(await motion.read());
+      update(await motion.read(compact ? { day: today } : undefined));
     });
   }
   function save() {
@@ -289,7 +301,7 @@ export function Steps({
       </details>
       {message && <p role="status">{message}</p>}
       {!compact && (
-        <details>
+        <details onToggle={(e) => expandWalks(e.currentTarget.open)}>
           <summary>Walks · {walks.length}</summary>
           <p>
             One entry per tracking session. Pace includes pauses. GPS metres
@@ -297,56 +309,61 @@ export function Steps({
           </p>
           {!walks.length && <em>No walks in this range.</em>}
           <div className="stepHistory">
-            {walks.map((w) => {
-              const metres = cm
-                ? (w.steps * cm) / 100
-                : w.gpsSteps === w.steps
-                  ? w.metres
+            {showWalks &&
+              walks.map((w) => {
+                const metres = cm
+                  ? (w.steps * cm) / 100
+                  : w.gpsSteps === w.steps
+                    ? w.metres
+                    : 0;
+                const pace = metres
+                  ? Math.round((w.seconds * 1000) / metres)
                   : 0;
-              const pace = metres ? Math.round((w.seconds * 1000) / metres) : 0;
-              const clock = (s: number) =>
-                Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-              return (
-                <div key={w.start}>
-                  <b>{new Date(w.start).toLocaleString()}</b>
-                  <em>
-                    {w.steps} steps · {clock(w.seconds)} min
-                  </em>
-                  {cm && <em>{km(metres)} estimated</em>}
-                  {w.metres > 0 && <em>{km(w.metres)} GPS</em>}
-                  {pace > 0 ? (
+                const clock = (s: number) =>
+                  Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+                return (
+                  <div key={w.start}>
+                    <b>{new Date(w.start).toLocaleString()}</b>
                     <em>
-                      {clock(pace)} / km {cm ? "estimated" : "GPS"}
+                      {w.steps} steps · {clock(w.seconds)} min
                     </em>
-                  ) : (
-                    <em>Calibrate step length for pace.</em>
-                  )}
-                </div>
-              );
-            })}
+                    {cm && <em>{km(metres)} estimated</em>}
+                    {w.metres > 0 && <em>{km(w.metres)} GPS</em>}
+                    {pace > 0 ? (
+                      <em>
+                        {clock(pace)} / km {cm ? "estimated" : "GPS"}
+                      </em>
+                    ) : (
+                      <em>Calibrate step length for pace.</em>
+                    )}
+                  </div>
+                );
+              })}
           </div>
         </details>
       )}
       {!compact && (
-        <details>
+        <details onToggle={(e) => expandDays(e.currentTarget.open)}>
           <summary>History · {total.toLocaleString()} steps</summary>
           {cm && (
             <p>{distance(total, cm).toFixed(2)} km estimated in this range</p>
           )}
           {!entries.length && <p>No recorded steps in this range.</p>}
           <div className="stepHistory">
-            {entries.map(([date, d]) => (
-              <div key={date}>
-                <b>
-                  {date} · {d.steps.toLocaleString()}
-                </b>
-                <progress value={d.steps} max={max} aria-label={date} />
-                <em>
-                  {cm && distance(d.steps, cm).toFixed(2) + " km estimated · "}
-                  GPS {km(d.metres)}
-                </em>
-              </div>
-            ))}
+            {showDays &&
+              entries.map(([date, d]) => (
+                <div key={date}>
+                  <b>
+                    {date} · {d.steps.toLocaleString()}
+                  </b>
+                  <progress value={d.steps} max={max} aria-label={date} />
+                  <em>
+                    {cm &&
+                      distance(d.steps, cm).toFixed(2) + " km estimated · "}
+                    GPS {km(d.metres)}
+                  </em>
+                </div>
+              ))}
           </div>
         </details>
       )}

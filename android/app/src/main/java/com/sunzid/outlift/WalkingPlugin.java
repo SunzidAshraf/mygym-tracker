@@ -45,7 +45,10 @@ public class WalkingPlugin extends Plugin {
 
         JSObject days = new JSObject();
         JSObject walks = new JSObject();
-        for (String k : prefs.getAll().keySet()) {
+        // Home only shows today. Leave older walks on disk until Progress or export needs them.
+        String day = call.getString("day");
+        java.util.Set<String> keys = day == null ? prefs.getAll().keySet() : java.util.Collections.singleton("s"+day);
+        for (String k : keys) {
             if (k.startsWith("walk-")) {
                 try { walks.put(k,new org.json.JSONObject(prefs.getString(k,""))); }
                 catch (org.json.JSONException ignored) {}
@@ -53,6 +56,7 @@ public class WalkingPlugin extends Plugin {
             }
             if (!k.startsWith("s") && !k.startsWith("m")) continue;
             String date = k.substring(1);
+            if (days.has(date)) continue;
             days.put(date, new JSObject().put("steps",prefs.getInt("s"+date,0))
                 .put("metres",Math.round(prefs.getFloat("m"+date,0))));
         }

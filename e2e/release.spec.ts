@@ -133,8 +133,13 @@ test("drag reorders dashboard cards and exercises with persistent positions", as
   await expect(p.locator(".exercisePair h3").first()).toHaveText(
     "Dumbbell Curl",
   );
+  const loads = p.getByLabel("kg 1", { exact: true });
+  await loads.first().fill("12");
+  await loads.last().fill("65");
   await expect(p.getByText("Saved", { exact: true })).toBeVisible();
   await p.reload();
+  await expect(loads.first()).toHaveValue("12");
+  await expect(loads.last()).toHaveValue("65");
   await expect(p.locator(".exercisePair h3").first()).toHaveText(
     "Dumbbell Curl",
   );

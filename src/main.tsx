@@ -209,18 +209,21 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
     );
   if (!base || active === undefined) return <main>Opening journal…</main>;
   const data: Journal = { ...base, active };
-  const rows = (routine ? data.routines : data.exercises).filter(
-    (x) =>
-      x.archived === archived &&
-      matches(
-        query,
-        x.name,
-        "group" in x ? x.group : "",
-        "group" in x && visible(data, "search")
-          ? (x.equipment ?? equipment[x.name])
-          : "",
-      ),
-  );
+  const rows =
+    screen !== "library"
+      ? []
+      : (routine ? data.routines : data.exercises).filter(
+          (x) =>
+            x.archived === archived &&
+            matches(
+              query,
+              x.name,
+              "group" in x ? x.group : "",
+              "group" in x && visible(data, "search")
+                ? (x.equipment ?? equipment[x.name])
+                : "",
+            ),
+        );
   if (visible(data, "favorites"))
     rows.sort(
       (a, b) =>

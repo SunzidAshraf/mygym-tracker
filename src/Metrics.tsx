@@ -12,6 +12,16 @@ import {
 } from "./stats";
 import type { Session } from "./session";
 
+// Live queries supply a new history array on writes. Share the calculation
+// between Home and PRs only while that snapshot is still in use.
+const snapshots = new WeakMap<Session[], ReturnType<typeof personalBests>>();
+export function journalRecords(history: Session[]) {
+  const cached = snapshots.get(history);
+  if (cached) return cached;
+  const result = personalBests(history);
+  snapshots.set(history, result);
+  return result;
+}
 export function Timeline({ events }: { events: Milestone[] }) {
   const unit = useContext(WeightUnit);
   const [limit, setLimit] = useState(20);
@@ -41,8 +51,8 @@ export function Timeline({ events }: { events: Milestone[] }) {
 export function Metrics({ sessions }: { sessions: Session[] }) {
   const unit = useContext(WeightUnit);
   const kg = (n: number) => formatWeight(n, unit);
-  const summary = totals(sessions);
-  const cardio = cardioTotals(sessions);
+  const summary = useMemo(() => totals(sessions), [sessions]);
+  const cardio = useMemo(() => cardioTotals(sessions), [sessions]);
   const onlyCardio = cardio.entries > 0 && summary.sets === cardio.entries;
   return (
     <section className="panel summaryGrid" aria-label="Training totals">
@@ -155,7 +165,7 @@ export function Records({
   const unit = useContext(WeightUnit);
   const kg = (n: number) => formatWeight(n, unit);
   const [id, select] = useState("");
-  const { bests, timeline } = useMemo(() => personalBests(history), [history]);
+  const { bests, timeline } = journalRecords(history);
   const events = timeline.filter(
     (e) => e.day >= from && e.day <= today && (!id || id === e.key),
   );

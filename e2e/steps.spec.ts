@@ -102,7 +102,7 @@ test("Android UI with simulated bridge, calibration, comparison and backup", asy
   await expect(p.getByRole("button", { name: /Export 20/ })).toBeVisible();
   await p.route("https://api.github.com/**", (route) =>
     route.fulfill({
-      json: [{ tag_name: "v4.0.0-beta.3", assets: [{ name: "Outlift.apk" }] }],
+      json: [{ tag_name: "v4.0.0-beta.4", assets: [{ name: "Outlift.apk" }] }],
     }),
   );
   await p.getByText(/Android updates/).click();

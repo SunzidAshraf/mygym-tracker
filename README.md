@@ -171,6 +171,24 @@ The Capacitor app bundles the React journal and runs offline on Android 10 or la
 3. Start GPS walk outdoors for a separate distance. Day totals and individual session summaries persist without route coordinates. Permission is requested for precise location while in use. GPS stops when you end the walk or stop tracking. Switching screens or hiding the widget does not stop tracking.
 4. On supported Android 14+ devices, Compare reads an aggregate from Health Connect after permission. It does not store or add that value. No accounts, tracking servers or route uploads.
 
+### Performance in Beta 3
+
+History opens with 36 workouts. More workouts loads another 36, and the date filter searches the entire journal. Progress reuses chart geometry and summaries until their inputs change. Home and PRs share record calculations for the current history snapshot. Set editing skips unchanged tables. Timer labels follow timestamps and stop repainting while hidden. The Android Home card asks for today’s step totals only. Full history still appears in Progress and backups.
+
+Run `npm run build` followed by `node benchmark.mjs` with Chrome installed. The script opens a temporary profile with 1,000 synthetic demo workouts, a 390 × 844 viewport and 4× CPU throttling. Each value is the median of five clicks measured through two animation frames. Two optimized runs are shown to illustrate timing variation.
+
+| Interaction | Beta 2 baseline | Beta 3 runs |
+|---|---:|---:|
+| Open History | 1,220 ms | 48–50 ms |
+| Open Progress from History | 117 ms | 50–66 ms |
+| Select All time | 302 ms | 118–167 ms |
+| Switch strength trend | 164 ms | 47–68 ms |
+| Open PRs | 232 ms | 49–68 ms |
+| Open Body weight | 71 ms | 34–35 ms |
+| Return Home | 148 ms | 49–82 ms |
+
+These are local Chrome measurements. Hardware, journal contents and background load affect results. They do not measure physical Android frame rates. Full history validation and backup work still scale with journal size.
+
 ### Battery controls in Beta 2
 
 Tracking starts only when you tap Start step counter. It stays off after a restart. Choose 30, 60, 120 or 240 minutes. The default is one hour. The service also stops after ten minutes without recorded steps. Android can delay alarm delivery during sleep, so every incoming sensor and location callback checks the cutoff too. No automatic reboot tracking or always-on location permission is used. GPS requests fixes at least six seconds and five metres apart. Stop all tracking ends the session.
