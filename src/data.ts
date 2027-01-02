@@ -77,6 +77,18 @@ const schema = z
     donations: z
       .array(z.iso.date())
       .refine((d) => new Set(d).size === d.length),
+    walks: z
+      .record(
+        z.string().regex(/^walk-\d+$/),
+        z.strictObject({
+          start: z.int().positive().max(8640000000000000),
+          seconds: z.int().positive(),
+          steps: z.int().nonnegative(),
+          gpsSteps: z.int().nonnegative(),
+          metres: z.int().nonnegative(),
+        }),
+      )
+      .optional(),
     stepGoal: z.int().min(1).max(999999).optional(),
     stepLength: z.int().min(10).max(200).optional(),
     stepDays: z
@@ -693,6 +705,39 @@ export class Store {
       await this.count();
     });
     this.copy();
+  }
+  // The last three days used, stored separately from the live journal and export date.
+  async snapshotDates() {
+    return (await this.library.toCollection().primaryKeys())
+      .filter((k) => k.startsWith("daily-"))
+      .sort()
+      .reverse();
+  }
+  async snapshot(day: string, journal: Journal) {
+    const valid = validate(journal, this.mode);
+    await this.db.transaction("rw", this.library, this.drafts, async () => {
+      const key = "daily-" + day;
+      const { active, ...base } = valid;
+      await this.library.put(base, key);
+      if (active) await this.drafts.put(active, key);
+      else await this.drafts.delete(key);
+      for (const old of (await this.snapshotDates()).slice(3)) {
+        await this.library.delete(old);
+        await this.drafts.delete(old);
+      }
+    });
+  }
+  async readSnapshot(key: string) {
+    if (!key.startsWith("daily-")) throw Error("Unknown backup.");
+    return this.db.transaction("r", this.library, this.drafts, async () =>
+      validate(
+        {
+          ...(await this.library.get(key)),
+          active: (await this.drafts.get(key)) ?? null,
+        },
+        this.mode,
+      ),
+    );
   }
   async beforeRestore() {
     return this.db.transaction("r", this.library, this.drafts, async () => {

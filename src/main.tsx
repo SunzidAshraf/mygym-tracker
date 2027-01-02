@@ -1,3 +1,4 @@
+import { DailyCopy, DailyFiles, UpdateCheck } from "./AndroidTools";
 import { android, download, withSteps, motion } from "./steps";
 import { RestAlerts, TrainingOptions } from "./TrainingTools";
 import { Logo, DumbbellArt } from "./Brand";
@@ -263,7 +264,14 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
               : screen
         }
       >
-        <RestAlerts active={data.active} options={data.options} />
+        {android && data.mode === "personal" && (
+          <DailyCopy store={store} sessions={data.history.length} />
+        )}
+        <RestAlerts
+          personal={data.mode === "personal"}
+          active={data.active}
+          options={data.options}
+        />
         {repaired && (
           <section className="panel" role="status">
             <h3>Your journal is back</h3>
@@ -643,7 +651,11 @@ function Preferences({
           Stop step and GPS tracking
         </button>
       )}
+      {android && <UpdateCheck />}
       <h3>Local backup</h3>
+      {android && data.mode === "personal" && (
+        <DailyFiles store={store} save={downloadJSON} />
+      )}
       <p>
         Last backup ·{" "}
         {data.lastBackup ? new Date(data.lastBackup).toLocaleString() : "Never"}

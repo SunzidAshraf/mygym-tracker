@@ -16,7 +16,14 @@ test("Android UI with simulated bridge, calibration, comparison and backup", asy
         PluginHeaders: [
           {
             name: "Walking",
-            methods: ["read", "compare", "track", "saveFile"].map((name) => ({
+            methods: [
+              "read",
+              "compare",
+              "track",
+              "saveFile",
+              "rest",
+              "notices",
+            ].map((name) => ({
               name,
               rtype: "promise",
             })),
@@ -25,9 +32,12 @@ test("Android UI with simulated bridge, calibration, comparison and backup", asy
         nativePromise: async (
           _: string,
           k: string,
-          o: { mode: string; content: string },
+          o: { minutes: number; mode: string; content: string },
         ) => {
-          if (k === "track") mode = o.mode;
+          if (k === "track") {
+            mode = o.mode;
+            sessionStorage.setItem("minutes", String(o.minutes));
+          }
           if (k === "compare") return { steps: 950 };
           if (k === "saveFile")
             sessionStorage.setItem("export", atob(o.content));
@@ -38,6 +48,16 @@ test("Android UI with simulated bridge, calibration, comparison and backup", asy
             health: true,
             gps: mode === "gps",
             walkMetres: 100,
+            remaining: 1800000,
+            walks: {
+              ["walk-" + d.getTime()]: {
+                start: d.getTime(),
+                steps: 1000,
+                gpsSteps: 1000,
+                metres: 750,
+                seconds: 600,
+              },
+            },
             days: { [today]: { steps: 1000, metres: 230 } },
           };
         },
@@ -50,7 +70,11 @@ test("Android UI with simulated bridge, calibration, comparison and backup", asy
   await p.goto("/");
   await click("Open my journal");
   await p.getByText("Tracking & distance").click();
+  await expect(p.getByLabel("Tracking limit")).toHaveValue("60");
+  await p.getByLabel("Tracking limit").selectOption("30");
   await click("Start step counter");
+  await expect(p.getByText("Up to 30 min left")).toBeVisible();
+  expect(await p.evaluate(() => sessionStorage.getItem("minutes"))).toBe("30");
   await click("Start GPS walk");
   await expect(p.getByText("GPS walk · 0.10 km")).toBeVisible();
   await click("End GPS walk");
@@ -70,8 +94,20 @@ test("Android UI with simulated bridge, calibration, comparison and backup", asy
   );
   await click("Progress");
   await expect(p.getByText(/History · 1,000 steps/)).toBeVisible();
+  await p.getByText("Walks · 1").click();
+  await expect(p.getByText("13:20 / km estimated")).toBeVisible();
   await click("Home");
   await click("Settings");
+  await p.getByText("Automatic local backups").click();
+  await expect(p.getByRole("button", { name: /Export 20/ })).toBeVisible();
+  await p.route("https://api.github.com/**", (route) =>
+    route.fulfill({
+      json: [{ tag_name: "v4.0.0-beta.3", assets: [{ name: "Outlift.apk" }] }],
+    }),
+  );
+  await p.getByText(/Android updates/).click();
+  await click("Check for updates");
+  await expect(p.getByText(/Update available/)).toBeVisible();
   p.once("dialog", (d) => d.accept());
   await click("Export JSON");
   await expect(p.getByText("Backup date saved.")).toBeVisible();

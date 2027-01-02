@@ -168,8 +168,20 @@ The Capacitor app bundles the React journal and runs offline on Android 10 or la
 
 1. In your personal journal, open Home → Daily steps → Tracking & distance or Progress → Training. Set a goal and start the counter. Allow physical activity. Enable notifications for the stop action. To stop even if the card is hidden, use Settings.
 2. For distance, measure a route, count individual footfalls and use Calibrate step length. Save preferences. This sets one walking step length for all daily estimates, including past days.
-3. Start GPS walk outdoors for a separate distance. Only day totals persist. Permission is requested for precise location while in use. GPS stops when you end the walk or stop tracking. Switching screens or hiding the widget does not stop tracking.
+3. Start GPS walk outdoors for a separate distance. Day totals and individual session summaries persist without route coordinates. Permission is requested for precise location while in use. GPS stops when you end the walk or stop tracking. Switching screens or hiding the widget does not stop tracking.
 4. On supported Android 14+ devices, Compare reads an aggregate from Health Connect after permission. It does not store or add that value. No accounts, tracking servers or route uploads.
+
+### Battery controls in Beta 2
+
+Tracking starts only when you tap Start step counter. It stays off after a restart. Choose 30, 60, 120 or 240 minutes. The default is one hour. The service also stops after ten minutes without recorded steps. Android can delay alarm delivery during sleep, so every incoming sensor and location callback checks the cutoff too. No automatic reboot tracking or always-on location permission is used. GPS requests fixes at least six seconds and five metres apart. Stop all tracking ends the session.
+
+- The notification and optional Android launcher widget refresh with movement at most every 30 seconds. The widget shows the phone count as of the displayed time. It has no periodic update job. Tap to open Outlift.
+- Progress → Training → Daily steps → Walks shows each session with elapsed time, steps, distance and pace when available. The session includes pauses. GPS segments and estimated distance remain separate. A sudden process kill may lose the end of the latest walk summary.
+- Settings → Automatic local backups holds the latest three days used, inside app storage. Export a copy to keep it outside the app. Uninstalling removes internal copies. The manual JSON backup reminder is unchanged.
+- Settings → Android updates checks GitHub only when tapped. It includes prereleases and never installs an APK automatically.
+- Enable timer sound or vibration and grant notification permission for background rest alerts. Android may delay alerts in power saving mode. The app suppresses alerts more than two minutes late.
+
+Overnight drain has not been measured. Compare similar unplugged nights with tracking off and with a short tracking session left to expire. Check Android battery usage, the tracking notification and the saved session duration in the morning. A simulated timer test cannot establish battery use.
 
 ### Accuracy and limits
 

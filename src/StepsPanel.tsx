@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { localDate } from "./calendar";
 import { Footprints } from "lucide-react";
 import type { Journal, Store } from "./data";
 import {
@@ -13,7 +14,9 @@ import {
 import "./steps.css";
 
 export function available(data: Journal) {
-  return data.mode === "personal" && (android || !!data.stepDays);
+  return (
+    data.mode === "personal" && (android || !!data.stepDays || !!data.walks)
+  );
 }
 const km = (m: number) => (m / 1000).toFixed(2) + " km";
 export function Steps({
@@ -29,6 +32,7 @@ export function Steps({
   compact?: boolean;
   from?: string;
 }) {
+  const [minutes, limit] = useState(60);
   const [phone, update] = useState<Motion>();
   const [message, say] = useState("");
   const [goal, setGoal] = useState(String(data.stepGoal ?? 10000));
@@ -53,14 +57,20 @@ export function Steps({
       }
     }
     void refresh();
-    const timer = setInterval(refresh, 3000);
+    const timer = phone?.running ? setInterval(refresh, 10000) : undefined;
     document.addEventListener("visibilitychange", refresh);
     return () => {
       gone = true;
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, []);
+  }, [phone?.running]);
+  const walks = Object.values({ ...data.walks, ...phone?.walks })
+    .filter((w) => {
+      const day = localDate(new Date(w.start));
+      return day >= from && day <= today;
+    })
+    .sort((a, b) => b.start - a.start);
   const days = combine(data.stepDays, phone?.days);
   const steps = days[today]?.steps ?? 0,
     target = data.stepGoal ?? 10000;
@@ -83,7 +93,11 @@ export function Steps({
   }
   function track(mode: Mode) {
     void run(async () => {
-      await motion.track({ mode });
+      await motion.track({
+        mode,
+        minutes,
+        requiresRunning: phone?.running && mode !== "stop",
+      });
       await new Promise((resolve) => setTimeout(resolve, 300));
       update(await motion.read());
     });
@@ -148,6 +162,25 @@ export function Steps({
         <fieldset disabled={busy}>
           {phone?.supported && (
             <>
+              {!phone.running ? (
+                <label>
+                  Tracking limit
+                  <select
+                    value={minutes}
+                    onChange={(e) => limit(+e.target.value)}
+                  >
+                    {[30, 60, 120, 240].map((n) => (
+                      <option key={n} value={n}>
+                        {n} minutes
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                phone.remaining != null && (
+                  <em>Up to {Math.ceil(phone.remaining / 60000)} min left</em>
+                )
+              )}
               <button
                 className={phone.running ? "" : "primary"}
                 onClick={() => track(phone.running ? "stop" : "count")}
@@ -160,9 +193,9 @@ export function Steps({
                 </button>
               )}
               <p>
-                Counts from the first sensor reading until stopped. Android may
-                interrupt tracking. Restart after reboot. GPS walks use precise
-                location and more battery. Only totals are stored.
+                Stops after 10 minutes without steps or at your time limit.
+                Start manually after reboot. GPS uses more battery. No route is
+                stored.
               </p>
             </>
           )}
@@ -255,6 +288,45 @@ export function Steps({
         </fieldset>
       </details>
       {message && <p role="status">{message}</p>}
+      {!compact && (
+        <details>
+          <summary>Walks · {walks.length}</summary>
+          <p>
+            One entry per tracking session. Pace includes pauses. GPS metres
+            cover only GPS segments.
+          </p>
+          {!walks.length && <em>No walks in this range.</em>}
+          <div className="stepHistory">
+            {walks.map((w) => {
+              const metres = cm
+                ? (w.steps * cm) / 100
+                : w.gpsSteps === w.steps
+                  ? w.metres
+                  : 0;
+              const pace = metres ? Math.round((w.seconds * 1000) / metres) : 0;
+              const clock = (s: number) =>
+                Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+              return (
+                <div key={w.start}>
+                  <b>{new Date(w.start).toLocaleString()}</b>
+                  <em>
+                    {w.steps} steps · {clock(w.seconds)} min
+                  </em>
+                  {cm && <em>{km(metres)} estimated</em>}
+                  {w.metres > 0 && <em>{km(w.metres)} GPS</em>}
+                  {pace > 0 ? (
+                    <em>
+                      {clock(pace)} / km {cm ? "estimated" : "GPS"}
+                    </em>
+                  ) : (
+                    <em>Calibrate step length for pace.</em>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </details>
+      )}
       {!compact && (
         <details>
           <summary>History · {total.toLocaleString()} steps</summary>

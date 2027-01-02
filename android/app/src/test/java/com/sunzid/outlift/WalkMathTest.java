@@ -3,6 +3,17 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class WalkMathTest {
+    @Test public void timeoutCannotExceedSessionLimit() {
+        assertEquals(3600000,WalkMath.limit(9999));
+        assertEquals(1800000,WalkMath.limit(30));
+        assertEquals(14400000,WalkMath.limit(240));
+        assertEquals(610000,WalkMath.cutoff(3600000,10000));
+        assertEquals(3600000,WalkMath.cutoff(3600000,3580000));
+    }
+    @Test public void rejectsImplausibleMotion() {
+        assertFalse(WalkMath.walking(6,4,10000,40));
+        assertEquals(0,WalkMath.delta(0,60,10000));
+    }
     @Test public void rejectsBaselineDuplicatesAndReset() {
         assertEquals(0,WalkMath.delta(-1,9213,1000));
         assertEquals(0,WalkMath.delta(9213,9213,1000));

@@ -1,3 +1,4 @@
+import { android, motion } from "./steps";
 import { visible } from "./extras";
 import { useState, useEffect, useContext } from "react";
 import { Calculator, SlidersHorizontal } from "lucide-react";
@@ -137,13 +138,25 @@ function beep() {
   tone.stop(now + 0.33);
 }
 export function RestAlerts({
+  personal,
   active,
   options,
 }: {
+  personal: boolean;
   active: Session | null;
   options: WorkoutOptions;
 }) {
   const deadline = active?.timer.deadline;
+  useEffect(() => {
+    if (android && personal)
+      void motion
+        .rest({
+          deadline: deadline ?? 0,
+          sound: options.sound,
+          vibrate: options.vibrate,
+        })
+        .catch(() => {});
+  }, [personal, deadline, options.sound, options.vibrate]);
   useEffect(() => {
     if (!options.sound) return;
     window.addEventListener("click", prepareSound, true);
@@ -241,6 +254,19 @@ export function TrainingOptions({
               if (key === "sound" && value) prepareSound();
               try {
                 await store.setOption(key, value);
+                if (
+                  android &&
+                  data.mode === "personal" &&
+                  value &&
+                  (key === "sound" || key === "vibrate")
+                ) {
+                  try {
+                    await motion.notices();
+                  } catch (e) {
+                    report(String(e));
+                    return;
+                  }
+                }
                 report("");
               } catch {
                 report("Could not save preference. Try again.");
@@ -250,8 +276,9 @@ export function TrainingOptions({
         </label>
       ))}
       <em>
-        Alerts work while the app is visible. Device settings can silence them
-        or release the screen lock.
+        {android && data.mode === "personal"
+          ? "Enable sound or vibration and allow notifications for background alerts. Android may delay or silence alerts."
+          : "Alerts work while the app is visible. Device settings can silence them or release the screen lock."}
       </em>
       {error && <p role="alert">{error}</p>}
     </div>

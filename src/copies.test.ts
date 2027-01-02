@@ -148,3 +148,19 @@ test("a transient file error retries the newest preferences without another tap"
   const recovered = await open();
   expect((await recovered.store.read()).hidden.calculator).toBe(true);
 });
+test("rolling backups keep the newest three days and preserve export dates", async () => {
+  const { store } = await open();
+  const current = await store.read();
+  for (const day of ["01", "02", "03", "04"])
+    await store.snapshot("2027-01-" + day, {
+      ...current,
+      stepGoal: Number(day) * 1000,
+    });
+  expect(await store.snapshotDates()).toEqual([
+    "daily-2027-01-04",
+    "daily-2027-01-03",
+    "daily-2027-01-02",
+  ]);
+  expect((await store.readSnapshot("daily-2027-01-02")).stepGoal).toBe(2000);
+  expect(await store.read()).toEqual(current);
+});

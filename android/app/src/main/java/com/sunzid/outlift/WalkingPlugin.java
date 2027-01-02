@@ -22,23 +22,52 @@ import java.time.*;
     @Permission(alias="health", strings={"android.permission.health.READ_STEPS"})
 })
 public class WalkingPlugin extends Plugin {
+    @PluginMethod public void rest(PluginCall call) {
+        TrackerReceiver.schedule(getContext(),call.getLong("deadline",0L),
+            call.getBoolean("sound",false),call.getBoolean("vibrate",false));
+        call.resolve();
+    }
+
+    @PluginMethod public void notices(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notice")!=PermissionState.GRANTED)
+            requestPermissionForAlias("notice",call,"noticeResult");
+        else noticeResult(call);
+    }
+
+    @PermissionCallback private void noticeResult(PluginCall call) {
+        if (getContext().getSystemService(android.app.NotificationManager.class).areNotificationsEnabled())
+            call.resolve();
+        else call.reject("Enable Outlift notifications in Android settings for background alerts.");
+    }
+
     @PluginMethod public void read(PluginCall call) {
         SharedPreferences prefs = getContext().getSharedPreferences(WalkService.FILE,0);
 
         JSObject days = new JSObject();
+        JSObject walks = new JSObject();
         for (String k : prefs.getAll().keySet()) {
+            if (k.startsWith("walk-")) {
+                try { walks.put(k,new org.json.JSONObject(prefs.getString(k,""))); }
+                catch (org.json.JSONException ignored) {}
+                continue;
+            }
             if (!k.startsWith("s") && !k.startsWith("m")) continue;
             String date = k.substring(1);
             days.put(date, new JSObject().put("steps",prefs.getInt("s"+date,0))
                 .put("metres",Math.round(prefs.getFloat("m"+date,0))));
         }
-        call.resolve(new JSObject().put("days",days)
+        call.resolve(new JSObject().put("days",days).put("walks",walks)
+            .put("remaining",Math.max(0,WalkService.end-SystemClock.elapsedRealtime()))
             .put("supported",getContext().getSystemService(SensorManager.class).getDefaultSensor(Sensor.TYPE_STEP_COUNTER)!=null)
             .put("running",WalkService.running).put("gps",WalkService.gps).put("walkMetres",WalkService.walkMetres).put("ready",WalkService.ready)
             .put("health",Build.VERSION.SDK_INT>=34).put("warning",WalkService.warning));
     }
 
     @PluginMethod public void track(PluginCall call) {
+        if (call.getBoolean("requiresRunning",false) && !WalkService.running) {
+            call.reject("Tracking ended. Start the step counter again.");
+            return;
+        }
         if ("stop".equals(call.getString("mode"))) {
             getContext().stopService(new Intent(getContext(),WalkService.class));
             call.resolve();
@@ -69,7 +98,7 @@ public class WalkingPlugin extends Plugin {
 
     @PermissionCallback private void start(PluginCall call) {
         try {
-            getContext().startForegroundService(new Intent(getContext(),WalkService.class).setAction(call.getString("mode")));
+            getContext().startForegroundService(new Intent(getContext(),WalkService.class).setAction(call.getString("mode")).putExtra("minutes",call.getInt("minutes",60)));
             call.resolve();
         } catch(RuntimeException e) { call.reject("Open Outlift and check Android tracking permissions."); }
     }

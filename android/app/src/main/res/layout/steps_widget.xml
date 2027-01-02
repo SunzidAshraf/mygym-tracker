@@ -1,0 +1,6 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/steps_box"
+ android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+ android:gravity="center_vertical" android:background="#171A1D" android:padding="12dp">
+ <TextView android:id="@+id/step_date" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#DFE1E3" android:textSize="12sp"/>
+ <TextView android:id="@+id/step_count" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#B5FF43" android:textSize="20sp" android:textStyle="bold"/>
+</LinearLayout>

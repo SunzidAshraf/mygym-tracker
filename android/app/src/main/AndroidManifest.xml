@@ -24,6 +24,11 @@
 
         </activity>
 
+        <receiver android:name=".TrackerReceiver" android:exported="false"/>
+        <receiver android:name=".StepsWidget" android:label="Outlift steps" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/steps_info"/>
+        </receiver>
         <service android:name=".WalkService" android:exported="false" android:foregroundServiceType="health|location" />
         <activity android:name=".PrivacyActivity" android:exported="true">
             <intent-filter>
@@ -47,6 +52,7 @@
         </provider>
     </application>
 
+    <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
     <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false"/>
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION"/>

@@ -3,6 +3,8 @@ import type { Journal } from "./data";
 export const android = Capacitor.getPlatform() === "android";
 export type Days = Record<string, { steps: number; metres: number }>;
 export type Motion = {
+  walks?: Journal["walks"];
+  remaining?: number;
   days: Days;
   running: boolean;
   gps: boolean;
@@ -15,7 +17,17 @@ export type Motion = {
 export type Mode = "count" | "gps" | "stop";
 export const motion = registerPlugin<{
   read(): Promise<Motion>;
-  track(o: { mode: Mode }): Promise<void>;
+  notices(): Promise<void>;
+  rest(o: {
+    deadline: number;
+    sound: boolean;
+    vibrate: boolean;
+  }): Promise<void>;
+  track(o: {
+    mode: Mode;
+    minutes?: number;
+    requiresRunning?: boolean;
+  }): Promise<void>;
   compare(): Promise<{ steps: number }>;
   saveFile(o: { name: string; mime: string; content: string }): Promise<void>;
   print(): Promise<void>;
@@ -36,7 +48,11 @@ export function combine(saved: Days = {}, phone: Days = {}) {
 export async function withSteps(data: Journal) {
   if (!android || data.mode !== "personal") return data;
   const current = await motion.read();
-  return { ...data, stepDays: combine(data.stepDays, current.days) };
+  return {
+    ...data,
+    walks: { ...data.walks, ...current.walks },
+    stepDays: combine(data.stepDays, current.days),
+  };
 }
 export function distance(steps: number, cm: number) {
   return (steps * cm) / 100000;
