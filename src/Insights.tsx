@@ -1,3 +1,4 @@
+import { download as saveFile, android, motion } from "./steps";
 import { createPortal } from "react-dom";
 import { useState, useRef, useEffect } from "react";
 import type { Journal } from "./data";
@@ -192,7 +193,7 @@ function Report({ data, today }: Input) {
         ]
       : []),
   ];
-  function download() {
+  async function download() {
     try {
       const c = document.createElement("canvas");
       c.width = 1080;
@@ -236,7 +237,7 @@ function Report({ data, today }: Input) {
       const a = document.createElement("a");
       a.href = c.toDataURL("image/png");
       a.download = "outlift-" + month + ".png";
-      a.click();
+      await saveFile(a);
     } catch {
       report("Image export unavailable. Try Print instead.");
     }
@@ -288,7 +289,15 @@ function Report({ data, today }: Input) {
             Include exercise and muscle names
           </label>
           <button onClick={download}>Download image</button>
-          <button onClick={() => window.print()}>Print / Save PDF</button>
+          <button
+            onClick={() =>
+              android
+                ? void motion.print().catch((e) => report(String(e)))
+                : window.print()
+            }
+          >
+            Print / Save PDF
+          </button>
           {error && <p role="alert">{error}</p>}
         </>
       )}

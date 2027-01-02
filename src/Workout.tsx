@@ -1,3 +1,4 @@
+import { download } from "./steps";
 import { equipment } from "./data";
 import { Grip } from "./Drag";
 import { matches, visible } from "./extras";
@@ -768,7 +769,7 @@ function Logger({
                 }),
               );
               a.download = "outlift-recovery.json";
-              a.click();
+              void download(a).catch((e) => alert(String(e)));
               setTimeout(() => URL.revokeObjectURL(a.href), 60000);
             }}
           >

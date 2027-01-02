@@ -77,6 +77,17 @@ const schema = z
     donations: z
       .array(z.iso.date())
       .refine((d) => new Set(d).size === d.length),
+    stepGoal: z.int().min(1).max(999999).optional(),
+    stepLength: z.int().min(10).max(200).optional(),
+    stepDays: z
+      .record(
+        z.iso.date(),
+        z.strictObject({
+          steps: z.int().nonnegative(),
+          metres: z.int().nonnegative(),
+        }),
+      )
+      .optional(),
     strengthWidget: z.boolean().optional(),
     liftMap: z
       .strictObject({

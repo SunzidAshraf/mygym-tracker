@@ -1,3 +1,4 @@
+import { android, download, withSteps, motion } from "./steps";
 import { RestAlerts, TrainingOptions } from "./TrainingTools";
 import { Logo, DumbbellArt } from "./Brand";
 import { AppearanceSettings, ThemeProvider } from "./Appearance";
@@ -287,7 +288,7 @@ function Library({ mode, leave }: { mode: Mode; leave: () => void }) {
                   new Blob([copy.raw], { type: "text/plain" }),
                 );
                 a.download = "outlift-" + mode + "-pending.txt";
-                a.click();
+                void download(a).catch((e) => alert(String(e)));
                 setTimeout(() => URL.revokeObjectURL(a.href), 60000);
               }}
             >
@@ -530,7 +531,7 @@ function Preferences({
       .catch(() => {});
   }, []);
   const recovery = useLiveQuery(() => store.beforeRestore(), [store]);
-  function downloadJSON(snapshot: Journal, prefix: string) {
+  async function downloadJSON(snapshot: Journal, prefix: string) {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(
       new Blob([JSON.stringify(snapshot, null, 2)], {
@@ -538,15 +539,19 @@ function Preferences({
       }),
     );
     a.download = "outlift-" + data.mode + "-" + prefix + Date.now() + ".json";
-    a.click();
+    await download(a);
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   }
   async function backup() {
     try {
       const current = await store.read();
-      const snapshot = store.backup(current);
-      downloadJSON(snapshot, "");
-      if (confirm("Check Downloads. Did the JSON file save successfully?")) {
+      const snapshot = store.backup(await withSteps(current));
+      await downloadJSON(snapshot, "");
+      if (
+        confirm(
+          "Did the JSON file save successfully? Check the selected folder.",
+        )
+      ) {
         await store.save(current, snapshot);
         status("Backup date saved.");
       }
@@ -569,6 +574,7 @@ function Preferences({
             j.routines.length +
             " routines",
           "Active workout: " + (j.active?.name ?? "None"),
+          "Step days: " + Object.keys(j.stepDays ?? {}).length,
           "Donation dates: " + j.donations.length,
           "Weight entries: " +
             Object.keys(j.weights).length +
@@ -590,6 +596,9 @@ function Preferences({
               " journal, including the schedule?",
             "Current journal\n" + describe(current),
             "Backup file\n" + describe(next),
+            android
+              ? "Local phone step totals are retained. Overlapping dates use the higher totals."
+              : "",
             "The current journal will become your local recovery copy. This replaces any earlier recovery copy.",
           ].join("\n\n"),
         )
@@ -608,7 +617,7 @@ function Preferences({
           <ArrowLeft />
         </button>
         <div>
-          <small>OUTLIFT 3.0.1</small>
+          <small>{android ? "OUTLIFT · ANDROID BETA" : "OUTLIFT 3.0.1"}</small>
           <h2>Settings</h2>
         </div>
       </header>
@@ -620,23 +629,39 @@ function Preferences({
         <span>Show or hide sections</span>
         <ChevronRight />
       </button>
+      {android && data.mode === "personal" && (
+        <button
+          onClick={async () => {
+            try {
+              await motion.track({ mode: "stop" });
+              status("Step and GPS tracking stopped.");
+            } catch (e) {
+              status(String(e));
+            }
+          }}
+        >
+          Stop step and GPS tracking
+        </button>
+      )}
       <h3>Local backup</h3>
       <p>
         Last backup ·{" "}
         {data.lastBackup ? new Date(data.lastBackup).toLocaleString() : "Never"}
       </p>
       <p>
-        Your journal stays on this device in this browser. Restore opens an
-        Outlift JSON file locally. Backups include private donation dates. No
-        journal data is uploaded.
+        {android
+          ? "This app has separate storage. To move your browser journal, export JSON there first."
+          : "Your journal stays on this device in this browser."}{" "}
+        Restore opens an Outlift JSON file locally. Backups include private
+        donation dates and saved step totals. No journal data is uploaded.
       </p>
       <button className="primary" onClick={backup}>
         <Download />
         Export JSON
       </button>
       <p>
-        Check Downloads for your JSON file. Keep it private. Clearing site data
-        removes both journals and their local recovery copies.
+        Keep the saved file private. Clearing app or site data removes both
+        journals and their local recovery copies.
       </p>
       {data.history.length > 0 && (
         <button
@@ -650,7 +675,7 @@ function Preferences({
                 }),
               );
               a.download = "outlift-" + data.mode + "-sets.csv";
-              a.click();
+              await download(a);
               setTimeout(() => URL.revokeObjectURL(a.href), 60000);
             } catch {
               status(
@@ -687,7 +712,9 @@ function Preferences({
           <button
             onClick={() => {
               try {
-                downloadJSON(recovery, "before-restore-");
+                void downloadJSON(recovery, "before-restore-").catch((e) =>
+                  status(String(e)),
+                );
               } catch (e) {
                 status(String(e));
               }
@@ -743,14 +770,16 @@ function Preferences({
         </label>
         <p>Changes the + and − buttons. Recorded weights stay the same.</p>
       </section>
-      <OfflineStatus active={Boolean(data.active)} />
+      {!android && <OfflineStatus active={Boolean(data.active)} />}
       <h3>Device storage</h3>
       <p>
-        {persist
-          ? "Persistent storage granted."
-          : "Browser may remove local data under storage pressure."}
+        {android
+          ? "Stored in this app on your phone. Back up before uninstalling."
+          : persist
+            ? "Persistent storage granted."
+            : "Browser may remove local data under storage pressure."}
       </p>
-      {!matchMedia("(display-mode: standalone)").matches && (
+      {!android && !matchMedia("(display-mode: standalone)").matches && (
         <button
           onClick={async () => {
             if (install) {

@@ -10,6 +10,8 @@ export const homeOrder = [
 ] as const;
 export const journalOrder = ["runs", "sports", "blood"] as const;
 export const features = [
+  "steps",
+  "stepCard",
   "arrange",
   "heatmap",
   "myRecords",
@@ -44,6 +46,8 @@ export const features = [
 export type Feature = (typeof features)[number];
 export type JournalPage = "runs" | "sports" | "blood";
 export const labels: Record<Feature, string> = {
+  steps: "Daily steps",
+  stepCard: "Steps on Home",
   arrange: "Arrange Home",
   heatmap: "Activity heatmap",
   myRecords: "My Records",

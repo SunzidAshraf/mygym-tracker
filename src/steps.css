@@ -1,0 +1,42 @@
+.stepPanel progress {
+  width: 100%;
+  display: block;
+  height: 10px;
+  accent-color: var(--accent);
+  margin: 10px 0;
+}
+.stepTotal strong {
+  font-size: 2rem;
+  letter-spacing: -0.04em;
+}
+.stepPanel summary {
+  font-weight: 650;
+  padding: 14px 0;
+  cursor: pointer;
+}
+.stepPanel fieldset {
+  padding: 0;
+  border: 0;
+  margin: 0;
+  min-width: 0;
+}
+.stepFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.stepFields label,
+.stepFields input {
+  min-width: 0;
+  width: 100%;
+}
+.stepHistory {
+  max-height: 340px;
+  overflow: auto;
+}
+.stepHistory > div {
+  margin: 12px 0;
+}
+.stepPanel button {
+  margin: 6px 0;
+}

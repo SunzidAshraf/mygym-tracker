@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { Steps, available } from "./StepsPanel";
 import { StrengthWidget } from "./StrengthPanel";
 import { homeOrder } from "./extras";
 import { JournalWidgets } from "./Journals";
@@ -224,6 +225,9 @@ export function Home({
           </button>
           {error && <p role="alert">{error}</p>}
         </section>
+        {available(data) && visible(data, "stepCard") && (
+          <Steps data={data} store={store} today={today} compact />
+        )}
         {(data.layout ?? homeOrder).map((card) => (
           <Fragment key={card}>
             {card === "week" && visible(data, "week") && (

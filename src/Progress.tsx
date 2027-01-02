@@ -1,3 +1,4 @@
+import { Steps, available } from "./StepsPanel";
 import { Strength } from "./StrengthPanel";
 import { labels, visible } from "./extras";
 import { Insights } from "./Insights";
@@ -353,6 +354,9 @@ export function Progress({ data, store }: Props) {
         <>
           <div className="cards charts">
             <Metrics sessions={rows.map((r) => r.session)} />
+            {available(data) && visible(data, "steps") && (
+              <Steps data={data} store={store} today={today} from={from} />
+            )}
             <Insights data={data} today={today} from={from} Plot={Plot} />
             {cardio.length > 0 && (
               <section className="panel trend">

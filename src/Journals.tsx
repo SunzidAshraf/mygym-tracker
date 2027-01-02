@@ -1,3 +1,4 @@
+import { available } from "./StepsPanel";
 import { Grip } from "./Drag";
 import { ArrowUp, ArrowDown } from "lucide-react";
 import { homeOrder, journalOrder } from "./extras";
@@ -103,6 +104,7 @@ const groups = [
   ["Home widgets", journalKeys],
   ["Home overview", ["week", "stats", "recent", "records", "arrange"]],
   ["Personal records", ["myRecords", "levels", "calculator", "strengthWidget"]],
+  ["Walking", ["steps", "stepCard"]],
   ["Progress tools", ["heatmap", "analytics", "reports"]],
   ["Workout", ["tools", "focus", "notes", "replace", "drag"]],
   ["Exercises", ["favorites", "search", "exerciseRest"]],
@@ -228,28 +230,33 @@ export function FeatureSettings({
       </header>
       {error && <p role="alert">{error}</p>}
       {visible(data, "arrange") && <Layout data={data} store={store} />}
-      {groups.map(([heading, keys]) => (
-        <section key={heading}>
-          <h3>{heading}</h3>
-          <div className="panel">
-            {keys.map((key) => {
-              const enabled = saving[key] ?? visible(data, key);
-              return (
-                <button
-                  key={key}
-                  role="switch"
-                  aria-checked={enabled}
-                  disabled={saving[key] !== undefined}
-                  onClick={() => toggle(key, !enabled)}
-                >
-                  {labels[key]}
-                  <span aria-hidden="true" />
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      ))}
+      {available(data) && (
+        <p>Hiding steps does not stop tracking. Use Settings to stop it.</p>
+      )}
+      {groups
+        .filter(([title]) => title !== "Walking" || available(data))
+        .map(([heading, keys]) => (
+          <section key={heading}>
+            <h3>{heading}</h3>
+            <div className="panel">
+              {keys.map((key) => {
+                const enabled = saving[key] ?? visible(data, key);
+                return (
+                  <button
+                    key={key}
+                    role="switch"
+                    aria-checked={enabled}
+                    disabled={saving[key] !== undefined}
+                    onClick={() => toggle(key, !enabled)}
+                  >
+                    {labels[key]}
+                    <span aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        ))}
       <p>
         Home and Workout always stay in navigation. Hiding a shortcut keeps the
         section available from linked widgets.

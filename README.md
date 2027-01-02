@@ -161,3 +161,37 @@ I specified the workflows, calculation rules and acceptance criteria. Codex gene
 ## Licence
 
 [MIT](LICENSE)
+
+## Android step tracker beta
+
+The Capacitor app bundles the React journal and runs offline on Android 10 or later with a current Android System WebView. It has a separate storage space from the installed website. Keep the website and your JSON backup until you have checked the restored workouts in the APK. A future production build may require a new install because the beta uses a debug signature. Export before uninstalling. Older versions can reject backups with new fields.
+
+1. In your personal journal, open Home → Daily steps → Tracking & distance or Progress → Training. Set a goal and start the counter. Allow physical activity. Enable notifications for the stop action. To stop even if the card is hidden, use Settings.
+2. For distance, measure a route, count individual footfalls and use Calibrate step length. Save preferences. This sets one walking step length for all daily estimates, including past days.
+3. Start GPS walk outdoors for a separate distance. Only day totals persist. Permission is requested for precise location while in use. GPS stops when you end the walk or stop tracking. Switching screens or hiding the widget does not stop tracking.
+4. On supported Android 14+ devices, Compare reads an aggregate from Health Connect after permission. It does not store or add that value. No accounts, tracking servers or route uploads.
+
+### Accuracy and limits
+
+WalkService reads the cumulative Android step counter. The first reading is a baseline. Sensor resets, repeated readings and implausibly large increments are excluded. A phone can still count rhythmic shakes or vehicle vibration. Batched steps are assigned to the date of their sensor event. Steps before the baseline or while the service is interrupted may be missed. Start again after a reboot. No fallback is fabricated for a missing counter.
+
+GPS requires multiple steps, position accuracy within 15 m, a short time gap and plausible displacement. The filter may undercount short walks, tight turns or weak signals. GPS metres and estimated daily distance overlap and are never added. Native day totals stay in app preferences. Export JSON includes these totals. Restoring preserves the phone counter and uses the larger count and distance independently per overlapping day. This can undercount walks split across phones. Demo mode does not read native totals.
+
+To measure accuracy, wait for the baseline, record the starting count and manually count 200 steps on a measured route. Repeat with the screen locked and with the phone in a pocket. Compare the change in steps and GPS metres to the reference. Check for false steps while seated and as a passenger. Test permission denial, restart and backup restore before relying on the beta.
+
+### Build the test APK in PowerShell
+
+Use Node 24, JDK 21 and Android SDK 36 with build tools 36.0.0. Set JAVA_HOME and ANDROID_HOME to their installation folders.
+
+~~~powershell
+npm ci
+npm test
+$env:OUTLIFT_ANDROID="1"
+npm run build
+npx cap sync android
+Remove-Item Env:OUTLIFT_ANDROID
+Set-Location android
+.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
+~~~
+
+The APK is in android/app/build/outputs/apk/debug. Android uses bundled assets. Run the ordinary web build again without OUTLIFT_ANDROID before testing the PWA. See [Android step counters](https://developer.android.com/health-and-fitness/guides/basic-fitness-app/read-step-count-data) and [Health Connect aggregates](https://developer.android.com/health-and-fitness/guides/health-connect/develop/read-data).
